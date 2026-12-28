@@ -10,6 +10,14 @@ interface LegalPageProps {
 
 const OSS_PACKAGES = [
   {
+    name: 'preact',
+    version: '^11.3.0',
+    scope: 'Runtime (React-compatible via preact/compat)',
+    license: 'MIT',
+    copyright: 'Copyright (c) 2015-present Jason Miller.',
+    text: 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the MIT License terms.',
+  },
+  {
     name: 'react',
     version: '^19.0.0',
     scope: 'Runtime',

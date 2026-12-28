@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Primary Meta Tags -->
+    <title>DimFleet — Multi-SKU DIM Weight &amp; Box-Fleet Optimizer</title>
+    <meta name="title" content="DimFleet — Multi-SKU DIM Weight &amp; Box-Fleet Optimizer" />
+    <meta
+      name="description"
+      content="Free browser-local DIM weight &amp; 3D box-fleet optimizer. Audit UPS/FedEx 139, USPS 166 &amp; FBA size-tier cliffs, solve 3–5 box fleets &amp; prep Shopify CSVs."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#0F172A" />
+    <link rel="canonical" href="https://dimfleet.rigorlabs.dev/" />
+
+    <!-- Open Graph / Social Card -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://dimfleet.rigorlabs.dev/" />
+    <meta property="og:site_name" content="DimFleet by RigorLabs" />
+    <meta property="og:title" content="DimFleet — Multi-SKU DIM Weight &amp; Box-Fleet Optimizer" />
+    <meta
+      property="og:description"
+      content="Audit UPS/FedEx 139, USPS 166 &amp; Amazon FBA size-tier cliffs in your browser. 6-axis 3D box fitting, 3–5 box fleet solver &amp; Shopify DIM-weight CSV prep."
+    />
+    <meta property="og:image" content="https://dimfleet.rigorlabs.dev/og-dimfleet.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="DimFleet browser-local 3D box-fit visualizer, Packaging Cliff Radar, and 3 to 5 stock box-fleet optimizer interface preview"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://dimfleet.rigorlabs.dev/" />
+    <meta name="twitter:title" content="DimFleet — Multi-SKU DIM Weight &amp; Box-Fleet Optimizer" />
+    <meta
+      name="twitter:description"
+      content="Free browser-local DIM weight &amp; 3D box-fleet optimizer. Spot 0.25&quot;–1&quot; carrier &amp; FBA cliffs, solve 3–5 stock boxes &amp; prep Shopify CSVs."
+    />
+    <meta name="twitter:image" content="https://dimfleet.rigorlabs.dev/og-dimfleet.png" />
+    <meta
+      name="twitter:image:alt"
+      content="DimFleet 3D box-fit visualizer and multi-SKU dimensional weight cliff optimizer"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "DimFleet",
+        "url": "https://dimfleet.rigorlabs.dev/",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web Browser (Client-Side)",
+        "browserRequirements": "Requires a modern web browser with JavaScript enabled",
+        "description": "Browser-local multi-SKU dimensional (DIM) weight calculator, 6-axis 3D box-fit visualizer, packaging cliff radar, 3–5 box fleet solver, and Shopify DIM-adjusted weight CSV planner.",
+        "creator": {
+          "@type": "Organization",
+          "name": "RigorLabs",
+          "url": "https://dimfleet.rigorlabs.dev/"
+        },
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "DimFleet Free Tier",
+            "price": "0",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock",
+            "description": "Unlimited single-SKU checks, up to 5 SKUs in batch mode, Cliff Radar, 6-axis 3D SVG box-fit visualizer, and box-fleet preview."
+          },
+          {
+            "@type": "Offer",
+            "name": "DimFleet Pro Pack (One-Time Purchase)",
+            "price": "29",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/PreOrder",
+            "description": "One-time purchase (not a subscription). Unlocks >5 SKU CSV import, Shopify DIM-Adjusted Weight CSV export, full Box-Fleet Spec CSV export, and unbranded Pack-Station PDF wall charts."
+          }
+        ],
+        "featureList": [
+          "100% browser-local multi-SKU dimensional weight calculator (editable UPS/FedEx 139 and USPS 166 presets)",
+          "6-axis 3D orientation box-fit solver with padding and void-space percentage",
+          "Packaging Cliff Radar testing -0.25 in, -0.5 in, and -1.0 in dimension trims",
+          "Optimal 3 to 5 stock box-fleet subset solver",
+          "Shopify DIM-Adjusted Weight CSV export (Pro Pack)",
+          "Printable Pack-Station wall chart PDF",
+          "Read-only URL-hash audit link sharing with zero server uploads"
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do UPS/FedEx 139 and USPS 166 dimensional (DIM) weight divisors differ?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Carriers compare a package\u2019s actual gross weight (item plus box and void fill) against its dimensional weight: (Length \u00d7 Width \u00d7 Height) divided by the carrier\u2019s DIM divisor, rounded up to the next whole pound. Commercial UPS and FedEx ground/air presets commonly use a 139 divisor (with per-side fractional-inch ceiling rounding on many services), while USPS Priority Mail typically applies a 166 divisor only when package volume exceeds 1 cubic foot (1,728 cu in). Because negotiated carrier contracts often use custom divisors such as 166 or 194, every divisor and rounding rule in DimFleet is user-editable as a planning benchmark. Always confirm final billing rules against your current carrier tariff or agreement."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What package dimensions trigger carrier Additional Handling and Oversize surcharges?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "As editable planning defaults, major parcel carriers commonly trigger Additional Handling Dimension surcharges when a carton\u2019s longest side exceeds 48 inches, second-longest side exceeds 30 inches, length plus girth (L + 2W + 2H) exceeds 105 inches, or cubic volume exceeds 10,368 cubic inches\u2014often paired with a minimum billable weight floor (commonly 40 lbs). Larger cartons (such as cubic volume over 17,280 cubic inches) can trigger even steeper Large Package or Oversize fees. DimFleet flags cartons approaching or crossing these editable thresholds so you can test smaller stock boxes before shipping, though you should always verify current thresholds and accessorial fees directly with your carrier."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does the Shopify DIM-Adjusted Weight CSV workaround work, and what precautions should I take?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Shopify calculates native checkout shipping rates using product weight alone and does not natively run per-variant L \u00d7 W \u00d7 H cartonization. For bulky, lightweight items, merchants often set each variant\u2019s Shopify weight to max(actual gross weight, simulated billable DIM weight) so checkout shipping rates better reflect carrier charges without paying for a monthly shipping app. Important precaution: inflating product weights in Shopify affects live checkout quotes and may alter weights synced to connected shipping label apps or 3PL systems (such as ShipStation or Pirate Ship). Always back up your existing Shopify product CSV before importing, test on 1\u20133 sample SKUs first, and verify downstream label workflows."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does DimFleet\u2019s Cliff Radar spot Amazon FBA size-tier cliffs?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Amazon FBA divides inventory into size tiers (including Small Standard, Large Standard, Small Bulky, Large Bulky, and Extra-Large) with strict length, width, height, and dimensional-weight cutoffs. A packaging overshoot of just 0.25 to 0.5 inches can push a unit into a higher fulfillment fee tier. DimFleet\u2019s Cliff Radar automatically runs -0.25 inch, -0.5 inch, and -1.0 inch sensitivity sweeps on every SKU to highlight items sitting just above a DIM pound jump, carrier Additional Handling threshold, USPS 1-cubic-foot boundary, or editable FBA size-tier cutoff\u2014surfacing estimated annual planning savings so you know which cartons to resize first."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does the 3\u20135 Box-Fleet Solver choose the right stock corrugated boxes?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Stocking dozens of custom box sizes ties up warehouse space and raises unit carton cost, while stocking too few oversized boxes wastes void fill and triggers unnecessary DIM weight charges. DimFleet tests each SKU across all 6 orthogonal 3D orientations (including your configured padding/void fill and carton tare weight) against a curated library of 25 common corrugated stock boxes plus any custom boxes you add. The fleet solver then selects the 3-, 4-, or 5-box subset that minimizes combined estimated monthly box purchase cost plus simulated DIM shipping spend across your catalog."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does DimFleet upload my SKU catalog or use tracking cookies?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. DimFleet runs 100% locally inside your web browser. Your SKU lists, dimensions, weights, and custom box libraries stay in browser memory and localStorage on your device and are never uploaded to RigorLabs servers. DimFleet uses zero advertising cookies and zero third-party behavioral tracking scripts. You can erase all saved local data in one click using the Clear Local Data button. If you choose to click Share Audit Link, non-sensitive packaging dimensions and box recommendations are encoded directly in the URL hash so you can share them with a 3PL or teammate without server storage."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body class="bg-[#F7F5F0] text-[#0F172A] antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

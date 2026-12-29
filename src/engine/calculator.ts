@@ -424,6 +424,10 @@ export function evaluateAmazonFba(
   };
 }
 
+function ceil2(n: number): number {
+  return Math.ceil((n - EPS) * 100) / 100;
+}
+
 export function createVirtualCartonForSku(sku: SkuRecord): StockBox {
   const [lengthIn, widthIn, heightIn] = sortDimsDesc(
     sku.lengthIn + 2 * sku.paddingIn,
@@ -432,9 +436,9 @@ export function createVirtualCartonForSku(sku: SkuRecord): StockBox {
   );
   return {
     code: 'CUSTOM-FIT',
-    lengthIn: round2(lengthIn),
-    widthIn: round2(widthIn),
-    heightIn: round2(heightIn),
+    lengthIn: ceil2(lengthIn),
+    widthIn: ceil2(widthIn),
+    heightIn: ceil2(heightIn),
     unitCostUsd: 0,
     tareWeightLb: 0,
     note: 'Virtual custom carton fallback',

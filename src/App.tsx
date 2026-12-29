@@ -61,11 +61,34 @@ import { SkuCatalogPanel, type WorkspaceTab } from './components/SkuCatalogPanel
 type RoutePath = '/' | '/terms' | '/privacy' | '/licenses';
 
 function normalizeRoute(pathname: string): RoutePath {
-  if (pathname === '/terms') return '/terms';
-  if (pathname === '/privacy') return '/privacy';
-  if (pathname === '/licenses') return '/licenses';
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/terms') return '/terms';
+  if (clean === '/privacy') return '/privacy';
+  if (clean === '/licenses') return '/licenses';
   return '/';
 }
+
+let skuIdCounter = 0;
+
+function generateUniqueSkuId(): string {
+  skuIdCounter += 1;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `sku-${crypto.randomUUID()}`;
+  }
+  return `sku-${Date.now()}-${skuIdCounter}`;
+}
+
+const DEFAULT_SINGLE_SKU: SkuRecord = {
+  id: 'single-quick-check',
+  sku: 'QUICK-SKU-01',
+  name: 'Quick Check Sample Parcel',
+  lengthIn: 14.5,
+  widthIn: 11.5,
+  heightIn: 8.5,
+  actualWeightLb: 2.8,
+  monthlyUnits: 300,
+  paddingIn: 0.5,
+};
 
 function makeSampleSkus(sampleId: 'candle_home' | 'apparel_cushion' | 'amazon_fba'): SkuRecord[] {
   const sample = SAMPLE_CATALOGS.find((s) => s.id === sampleId) ?? SAMPLE_CATALOGS[0];
@@ -85,6 +108,14 @@ function safeReadJson<T>(key: string): T | null {
   }
 }
 
+function safeReadString(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 export function App() {
   const [route, setRoute] = useState<RoutePath>(() => normalizeRoute(window.location.pathname));
 
@@ -99,17 +130,9 @@ export function App() {
     return makeSampleSkus('candle_home');
   });
 
-  const [singleSku, setSingleSku] = useState<SkuRecord>({
-    id: 'single-quick-check',
-    sku: 'QUICK-SKU-01',
-    name: 'Quick Check Sample Parcel',
-    lengthIn: 14.5,
-    widthIn: 11.5,
-    heightIn: 8.5,
-    actualWeightLb: 2.8,
-    monthlyUnits: 300,
-    paddingIn: 0.5,
-  });
+  const [singleSku, setSingleSku] = useState<SkuRecord>(() => ({ ...DEFAULT_SINGLE_SKU }));
+  const [resetNonce, setResetNonce] = useState(0);
+  const skipNextPersistRef = useRef(false);
 
   const [boxes, setBoxes] = useState<StockBox[]>(() => {
     if (initialShared && initialShared.customBoxes.length > 0) {
@@ -128,21 +151,21 @@ export function App() {
 
   const [carrierId, setCarrierId] = useState<CarrierPresetId>(() => {
     if (initialShared) return initialShared.carrierId;
-    const saved = window.localStorage.getItem(STORAGE_KEYS.CARRIER);
+    const saved = safeReadString(STORAGE_KEYS.CARRIER);
     if (saved === 'usps' || saved === 'amazon_fba' || saved === 'ups_fedex') return saved;
     return 'ups_fedex';
   });
 
   const [fleetK, setFleetK] = useState<3 | 4 | 5>(() => {
     if (initialShared) return initialShared.fleetK;
-    const saved = Number(window.localStorage.getItem(STORAGE_KEYS.FLEET_K));
+    const saved = Number(safeReadString(STORAGE_KEYS.FLEET_K));
     if (saved === 3 || saved === 4 || saved === 5) return saved;
     return 4;
   });
 
   const [activeSampleId, setActiveSampleId] = useState<string | null>(() => {
     if (initialShared) return null;
-    const saved = window.localStorage.getItem(STORAGE_KEYS.ACTIVE_SAMPLE);
+    const saved = safeReadString(STORAGE_KEYS.ACTIVE_SAMPLE);
     return saved ?? 'candle_home';
   });
 
@@ -242,9 +265,13 @@ export function App() {
     };
   }, []);
 
-  // Persist to localStorage (only when NOT in read-only shared snapshot mode)
+  // Persist to localStorage (only when NOT in read-only shared snapshot mode and not immediately after Clear Local Data)
   useEffect(() => {
     if (isSharedReadOnly) return;
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
     try {
       window.localStorage.setItem(STORAGE_KEYS.SKUS, JSON.stringify(skus));
       window.localStorage.setItem(STORAGE_KEYS.BOXES, JSON.stringify(boxes));
@@ -308,6 +335,11 @@ export function App() {
     [validBatchSkus, boxes, carrierId, presets, fleetK]
   );
 
+  const fleetAssignedEvals = useMemo(
+    () => batchEvaluations.map((ev) => fleetResult.assignmentsBySkuId[ev.sku.id] ?? ev),
+    [batchEvaluations, fleetResult]
+  );
+
   const activeVisualizerEval = useMemo(() => {
     if (workspaceTab === 'single') return singleSkuEval;
     if (selectedSkuId && evalBySkuId[selectedSkuId]) return evalBySkuId[selectedSkuId];
@@ -331,6 +363,13 @@ export function App() {
   }, [shareModalOpen, carrierId, fleetK, validBatchSkus, boxes]);
 
   // Handlers
+  const exitSharedReadOnly = () => {
+    setIsSharedReadOnly(false);
+    if (window.location.hash.startsWith('#audit=')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  };
+
   const openProModal = (_trigger: ProTriggerSource, _detectedCount?: number) => {
     checkoutKitRef.current?.open();
   };
@@ -341,70 +380,94 @@ export function App() {
     const prevSkus = skus;
     const prevCarrier = carrierId;
     const nextSkus = makeSampleSkus(sampleId);
-    setIsSharedReadOnly(false);
+    exitSharedReadOnly();
     setSkus(nextSkus);
     setCarrierId(sample.defaultCarrier);
     setActiveSampleId(sampleId);
     setSelectedSkuId(nextSkus[2]?.id ?? nextSkus[0]?.id ?? null);
     setPreviewCliffCandidate(null);
     setWorkspaceTab('batch');
-    if (window.location.hash.startsWith('#audit=')) {
-      window.history.replaceState({}, '', window.location.pathname);
-    }
     notify(`Loaded ${sample.name} (${sample.skus.length} SKUs).`, activeSampleId === null ? { skus: prevSkus, carrier: prevCarrier } : undefined);
   };
 
   const handleUpdateSku = (id: string, patch: Partial<SkuRecord>) => {
-    setIsSharedReadOnly(false);
+    exitSharedReadOnly();
     setActiveSampleId(null);
     setPreviewCliffCandidate(null);
     setSkus((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   };
 
   const handleAddSku = () => {
-    if (!isPro && skus.length >= FREE_BATCH_SKU_LIMIT) {
-      openProModal('>5 SKU CSV Import', skus.length + 1);
+    let blockedCount: number | null = null;
+    let addedId: string | null = null;
+    setSkus((prev) => {
+      if (!isPro && prev.length >= FREE_BATCH_SKU_LIMIT) {
+        blockedCount = prev.length + 1;
+        return prev;
+      }
+      const existingCodes = new Set(prev.map((s) => s.sku.toUpperCase()));
+      let nextNum = prev.length + 1;
+      let code = `SKU-${String(nextNum).padStart(3, '0')}`;
+      while (existingCodes.has(code)) {
+        nextNum += 1;
+        code = `SKU-${String(nextNum).padStart(3, '0')}`;
+      }
+      const id = generateUniqueSkuId();
+      addedId = id;
+      const newItem: SkuRecord = {
+        id,
+        sku: code,
+        name: 'New Product',
+        lengthIn: 10,
+        widthIn: 8,
+        heightIn: 5,
+        actualWeightLb: 1.5,
+        monthlyUnits: 100,
+        paddingIn: 0.5,
+      };
+      return [...prev, newItem];
+    });
+    if (blockedCount !== null) {
+      openProModal('>5 SKU CSV Import', blockedCount);
       return;
     }
-    const nextNum = skus.length + 1;
-    const newItem: SkuRecord = {
-      id: `sku-${Date.now()}-${nextNum}`,
-      sku: `SKU-${String(nextNum).padStart(3, '0')}`,
-      name: 'New Product',
-      lengthIn: 10,
-      widthIn: 8,
-      heightIn: 5,
-      actualWeightLb: 1.5,
-      monthlyUnits: 100,
-      paddingIn: 0.5,
-    };
-    setIsSharedReadOnly(false);
+    exitSharedReadOnly();
     setActiveSampleId(null);
-    setSkus((prev) => [...prev, newItem]);
-    setSelectedSkuId(newItem.id);
+    if (addedId) setSelectedSkuId(addedId);
     setPreviewCliffCandidate(null);
   };
 
   const handleDuplicateSku = (id: string) => {
-    if (!isPro && skus.length >= FREE_BATCH_SKU_LIMIT) {
-      openProModal('>5 SKU CSV Import', skus.length + 1);
+    let blockedCount: number | null = null;
+    let duplicatedId: string | null = null;
+    setSkus((prev) => {
+      if (!isPro && prev.length >= FREE_BATCH_SKU_LIMIT) {
+        blockedCount = prev.length + 1;
+        return prev;
+      }
+      const src = prev.find((s) => s.id === id);
+      if (!src) return prev;
+      const copyId = generateUniqueSkuId();
+      duplicatedId = copyId;
+      const copy: SkuRecord = {
+        ...src,
+        id: copyId,
+        sku: `${src.sku}-COPY`.slice(0, 64),
+      };
+      return [...prev, copy];
+    });
+    if (blockedCount !== null) {
+      openProModal('>5 SKU CSV Import', blockedCount);
       return;
     }
-    const src = skus.find((s) => s.id === id);
-    if (!src) return;
-    const copy: SkuRecord = {
-      ...src,
-      id: `sku-${Date.now()}`,
-      sku: `${src.sku}-COPY`.slice(0, 64),
-    };
-    setIsSharedReadOnly(false);
+    if (!duplicatedId) return;
+    exitSharedReadOnly();
     setActiveSampleId(null);
-    setSkus((prev) => [...prev, copy]);
-    setSelectedSkuId(copy.id);
+    setSelectedSkuId(duplicatedId);
   };
 
   const handleDeleteSku = (id: string) => {
-    setIsSharedReadOnly(false);
+    exitSharedReadOnly();
     setActiveSampleId(null);
     setSkus((prev) => {
       const next = prev.filter((s) => s.id !== id);
@@ -451,6 +514,7 @@ export function App() {
   };
 
   const handleClearLocalData = () => {
+    skipNextPersistRef.current = true;
     try {
       Object.values(STORAGE_KEYS).forEach((k) => window.localStorage.removeItem(k));
     } catch {
@@ -464,6 +528,7 @@ export function App() {
     const freshSkus = makeSampleSkus('candle_home');
     setIsSharedReadOnly(false);
     setSkus(freshSkus);
+    setSingleSku({ ...DEFAULT_SINGLE_SKU });
     setBoxes(cloneDefaultBoxes());
     setPresets(cloneDefaultPresets());
     setCarrierId('ups_fedex');
@@ -472,6 +537,7 @@ export function App() {
     setIsPro(false);
     setSelectedSkuId(freshSkus[2]?.id ?? freshSkus[0]?.id ?? null);
     setPreviewCliffCandidate(null);
+    setResetNonce((n) => n + 1);
     notify('All local DimFleet data cleared from this browser.');
   };
 
@@ -608,7 +674,7 @@ export function App() {
 
       {/* Main Content Area */}
       {route !== '/' ? (
-        <div className="flex-1 no-print">
+        <div className="flex-1">
           <LegalPages
             route={route}
             onBack={() => navigate('/')}
@@ -627,10 +693,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setIsSharedReadOnly(false);
-                  if (window.location.hash) {
-                    window.history.replaceState({}, '', window.location.pathname);
-                  }
+                  exitSharedReadOnly();
                   notify('Saved shared snapshot to your local browser workspace.');
                 }}
                 className="px-3 py-1.5 rounded bg-[#1D4ED8] text-white font-semibold hover:bg-[#1E40AF]"
@@ -681,7 +744,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setIsSharedReadOnly(false);
+                  exitSharedReadOnly();
                   setActiveSampleId(null);
                   setSkus([]);
                   setSelectedSkuId(null);
@@ -756,7 +819,7 @@ export function App() {
                 onDuplicateSku={handleDuplicateSku}
                 onDeleteSku={handleDeleteSku}
                 onReplaceSkus={(next) => {
-                  setIsSharedReadOnly(false);
+                  exitSharedReadOnly();
                   setActiveSampleId(null);
                   setSkus(next);
                   setSelectedSkuId(next[0]?.id ?? null);
@@ -766,8 +829,12 @@ export function App() {
                 boxes={boxes}
                 carrierId={carrierId}
                 presets={presets}
-                onChangeBoxes={setBoxes}
+                onChangeBoxes={(next) => {
+                  exitSharedReadOnly();
+                  setBoxes(next);
+                }}
                 onResetBoxes={() => {
+                  exitSharedReadOnly();
                   setBoxes(cloneDefaultBoxes());
                   notify('Restored default 25-box corrugated stock library.');
                 }}
@@ -775,11 +842,13 @@ export function App() {
                 onOpenProModal={(trig, count) => openProModal(trig, count)}
                 onLoadSample={handleLoadSample}
                 onNotify={(msg) => notify(msg)}
+                resetNonce={resetNonce}
               />
 
               {/* Mobile Visualizer slot appears right below SKU table on < lg */}
               <div className="lg:hidden">
                 <IsometricVisualizer
+                  idPrefix="mobile"
                   evaluation={activeVisualizerEval}
                   cliffResult={activeVisualizerCliff}
                   boxes={boxes}
@@ -796,14 +865,20 @@ export function App() {
                 carrierId={carrierId}
                 presets={presets}
                 onChangeCarrier={(next) => {
+                  exitSharedReadOnly();
                   setCarrierId(next);
                   setPreviewCliffCandidate(null);
                 }}
-                onChangePresets={setPresets}
+                onChangePresets={(next) => {
+                  exitSharedReadOnly();
+                  setPresets(next);
+                }}
                 onResetPresets={() => {
+                  exitSharedReadOnly();
                   setPresets(cloneDefaultPresets());
                   notify('Reset carrier & Amazon FBA benchmarks to default planning values.');
                 }}
+                resetNonce={resetNonce}
               />
 
               <CliffRadarPanel
@@ -960,6 +1035,7 @@ export function App() {
             {/* Right Sticky Isometric SVG Visualizer Rail (Desktop >= lg) */}
             <div className="hidden lg:block">
               <IsometricVisualizer
+                idPrefix="desktop"
                 evaluation={activeVisualizerEval}
                 cliffResult={activeVisualizerCliff}
                 boxes={boxes}
@@ -975,18 +1051,20 @@ export function App() {
         </main>
       )}
 
-      {/* Printable Pack-Station Wall Chart + On-Screen Preview Modal */}
-      <PackStationSheet
-        carrierId={carrierId}
-        presets={presets}
-        evals={batchEvaluations}
-        fleetResult={fleetResult}
-        cliffBySkuId={cliffBySkuId}
-        isPro={isPro}
-        previewOpen={packPreviewOpen}
-        onClosePreview={() => setPackPreviewOpen(false)}
-        onOpenProModal={() => openProModal('Unbranded Pack-Station PDF')}
-      />
+      {/* Printable Pack-Station Wall Chart + On-Screen Preview Modal (only on / so legal pages print cleanly) */}
+      {route === '/' && (
+        <PackStationSheet
+          carrierId={carrierId}
+          presets={presets}
+          evals={batchEvaluations}
+          fleetResult={fleetResult}
+          cliffBySkuId={cliffBySkuId}
+          isPro={isPro}
+          previewOpen={packPreviewOpen}
+          onClosePreview={() => setPackPreviewOpen(false)}
+          onOpenProModal={() => openProModal('Unbranded Pack-Station PDF')}
+        />
+      )}
 
       {/* Global Footer (Rendered on EVERY route: /, /terms, /privacy, /licenses) */}
       <GlobalFooter onNavigate={navigate} onRequestClearData={() => setClearModalOpen(true)} />
@@ -1004,7 +1082,7 @@ export function App() {
       <FleetSpecExportModal
         open={fleetSpecModalOpen}
         onClose={() => setFleetSpecModalOpen(false)}
-        evals={batchEvaluations}
+        evals={fleetAssignedEvals}
         cliffBySkuId={cliffBySkuId}
         carrierLabel={carrierLabel}
         isPro={isPro}

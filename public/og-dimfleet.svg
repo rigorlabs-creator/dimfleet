@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none">
   <defs>
     <pattern id="og-grid" width="30" height="30" patternUnits="userSpaceOnUse">
-      <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#DDD8CE" stroke-width="1"/>
+      <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#CBD5E1" stroke-width="1"/>
     </pattern>
   </defs>
-  <rect width="1200" height="630" fill="#F7F5F0"/>
-  <rect width="1200" height="630" fill="url(#og-grid)" opacity="0.65"/>
-  <rect x="0" y="0" width="1200" height="8" fill="#B87A40"/>
+  <rect width="1200" height="630" fill="#F8FAFC"/>
+  <rect width="1200" height="630" fill="url(#og-grid)" opacity="0.55"/>
+  <rect x="0" y="0" width="1200" height="8" fill="#1D4ED8"/>
 
   <!-- Top Brand Header -->
   <g transform="translate(64, 58)">
     <rect width="48" height="48" rx="10" fill="#0F172A"/>
-    <path d="M24 9L38 17V31L24 39L10 31V17L24 9Z" fill="#1E293B" stroke="#E2A96F" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M24 9L38 17V31L24 39L10 31V17L24 9Z" fill="#1E293B" stroke="#94A3B8" stroke-width="2.2" stroke-linejoin="round"/>
     <path d="M10 17L24 25L38 17M24 25V39" stroke="#F8FAFC" stroke-width="2" stroke-linejoin="round"/>
     <text x="64" y="33" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="30" font-weight="700" fill="#0F172A">DimFleet</text>
-    <rect x="206" y="10" width="154" height="28" rx="14" fill="#FBF5EE" stroke="#E7CFAF"/>
-    <text x="220" y="29" font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="600" fill="#7C4A1D">BY RIGORLABS</text>
+    <rect x="206" y="10" width="154" height="28" rx="14" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <text x="220" y="29" font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="600" fill="#1E40AF">BY RIGORLABS</text>
   </g>
 
   <!-- Left Headline & Subcopy -->
@@ -28,35 +28,35 @@
 
   <!-- Feature Pills (Zero Third-Party Logos) -->
   <g transform="translate(64, 444)" font-family="ui-monospace, Menlo, monospace" font-size="15" font-weight="600">
-    <rect width="208" height="38" rx="8" fill="#FFFFFF" stroke="#DDD8CE"/>
+    <rect width="208" height="38" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
     <text x="18" y="24" fill="#0F172A">6-Axis 3D Box Fit</text>
-    <rect x="222" width="194" height="38" rx="8" fill="#FFFFFF" stroke="#DDD8CE"/>
+    <rect x="222" width="194" height="38" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
     <text x="240" y="24" fill="#991B1B">0.25&quot; Cliff Radar</text>
-    <rect x="430" width="212" height="38" rx="8" fill="#FFFFFF" stroke="#DDD8CE"/>
+    <rect x="430" width="212" height="38" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
     <text x="448" y="24" fill="#065F46">3–5 Box Solver</text>
   </g>
 
   <!-- Right Precision Blueprint Card -->
   <g transform="translate(756, 72)">
-    <rect width="380" height="466" rx="14" fill="#FFFFFF" stroke="#DDD8CE" stroke-width="1.5"/>
-    <rect width="380" height="6" rx="3" fill="#B87A40"/>
-    <text x="24" y="38" font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="700" fill="#7C4A1D">ISOMETRIC CAVITY FIT • HOM-VASE-CER</text>
-    <rect x="24" y="54" width="332" height="236" rx="8" fill="#F7F5F0" stroke="#DDD8CE"/>
+    <rect width="380" height="466" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+    <rect width="380" height="6" rx="3" fill="#1D4ED8"/>
+    <text x="24" y="38" font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="700" fill="#1E40AF">ISOMETRIC CAVITY FIT • HOM-VASE-CER</text>
+    <rect x="24" y="54" width="332" height="236" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
     <!-- Outer Box Isometric Wireframe -->
-    <polygon points="190,82 308,136 190,190 72,136" fill="#B87A40" fill-opacity="0.10" stroke="#B87A40" stroke-width="2"/>
-    <polygon points="72,136 190,190 190,268 72,214" fill="#B87A40" fill-opacity="0.06" stroke="#B87A40" stroke-width="2"/>
-    <polygon points="308,136 190,190 190,268 308,214" fill="#B87A40" fill-opacity="0.14" stroke="#B87A40" stroke-width="2"/>
+    <polygon points="190,82 308,136 190,190 72,136" fill="#475569" fill-opacity="0.08" stroke="#334155" stroke-width="2"/>
+    <polygon points="72,136 190,190 190,268 72,214" fill="#475569" fill-opacity="0.05" stroke="#334155" stroke-width="2"/>
+    <polygon points="308,136 190,190 190,268 308,214" fill="#475569" fill-opacity="0.12" stroke="#334155" stroke-width="2"/>
     <!-- Inner SKU Shaded Solid -->
     <polygon points="190,124 268,160 190,196 112,160" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.8"/>
     <polygon points="112,160 190,196 190,250 112,214" fill="#93C5FD" stroke="#1D4ED8" stroke-width="1.8"/>
-    <polygon points="268,160 190,196 190,250 268,214" fill="#3B82F6" stroke="#1D4ED8" stroke-width="1.8"/>
+    <polygon points="268,160 190,196 190,250 268,214" fill="#2563EB" stroke="#1D4ED8" stroke-width="1.8"/>
     <!-- Clearance Callout Pill -->
     <rect x="234" y="70" width="108" height="26" rx="13" fill="#FEF2F2" stroke="#FECACA"/>
     <text x="246" y="88" font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="700" fill="#991B1B">TRIM -0.50&quot;</text>
 
     <!-- Actual vs Billable Weight Bar -->
     <text x="24" y="324" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#475569">ACTUAL VS. BILLABLE DIM WEIGHT</text>
-    <rect x="24" y="338" width="332" height="22" rx="6" fill="#F1EFEA"/>
+    <rect x="24" y="338" width="332" height="22" rx="6" fill="#F1F5F9"/>
     <rect x="24" y="338" width="76" height="22" rx="6" fill="#0F172A"/>
     <rect x="100" y="338" width="232" height="22" rx="0 6 6 0" fill="#D97706"/>
     <text x="24" y="382" font-family="ui-monospace, Menlo, monospace" font-size="13" fill="#0F172A">Actual: 3.8 lb</text>
@@ -68,6 +68,6 @@
   </g>
 
   <!-- Bottom Trust Strip -->
-  <line x1="64" y1="560" x2="1136" y2="560" stroke="#DDD8CE" stroke-width="1"/>
+  <line x1="64" y1="560" x2="1136" y2="560" stroke="#CBD5E1" stroke-width="1"/>
   <text x="64" y="596" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="600" fill="#475569">dimfleet.rigorlabs.dev  •  100% Browser-Local  •  Zero Server Uploads  •  Free + $29 One-Time Pro</text>
 </svg>

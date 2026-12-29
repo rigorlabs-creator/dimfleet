@@ -31,7 +31,7 @@ export const GlobalFooter: React.FC<GlobalFooterProps> = ({ onNavigate, onReques
         {/* Bottom Utility & Navigation Row */}
         <div className="flex flex-wrap items-center justify-between gap-4 pt-5">
           <p className="text-[#475569] font-medium">
-            © 2026 RigorLabs · DimFleet (<span className="num-spec">dimfleet.rigorlabs.dev</span>) · 100% Client-Side Packaging Utility
+            © 2026 RigorLabs (operated by Itamar Shubin) · DimFleet (<span className="num-spec">dimfleet.rigorlabs.dev</span>) · 100% Client-Side Packaging Utility
           </p>
 
           <nav aria-label="Legal and utility links" className="flex flex-wrap items-center gap-x-5 gap-y-2">

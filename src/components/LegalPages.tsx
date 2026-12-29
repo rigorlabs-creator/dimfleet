@@ -1,5 +1,15 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import {
+  DIMFLEET_ACTIVATION_LIMIT,
+  DIMFLEET_BILLING_TYPE,
+  DIMFLEET_OPERATOR_NAME,
+  DIMFLEET_PRICE_USD,
+  DIMFLEET_PRODUCT_NAME,
+  DIMFLEET_SUBDOMAIN,
+  DIMFLEET_SUPPORT_EMAIL,
+} from '../config/checkout';
 import { COMPLIANCE_COPY } from '../engine/constants';
+import { renderPolarPrivacySection, renderPolarTermsSection } from '../vendor/legal-templates';
 import { IconTrash } from './Icons';
 
 interface LegalPageProps {
@@ -91,7 +101,158 @@ const OSS_PACKAGES = [
   },
 ];
 
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`|https:\/\/[^\s)]+|support@rigorlabs\.dev)/g;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
+
+  while ((match = tokenRe.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      const inner = token.slice(2, -2);
+      if (inner === DIMFLEET_SUPPORT_EMAIL) {
+        parts.push(
+          <a key={keyIdx++} href={`mailto:${inner}`} className="font-bold text-[#1D4ED8] underline">
+            {inner}
+          </a>
+        );
+      } else {
+        parts.push(
+          <strong key={keyIdx++} className="text-[#0F172A]">
+            {inner}
+          </strong>
+        );
+      }
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      parts.push(
+        <code key={keyIdx++} className="font-mono text-xs bg-[#F1EFEA] px-1 py-0.5 rounded">
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('https://')) {
+      const cleanUrl = token.replace(/[.,;:]$/, '');
+      const trailing = token.slice(cleanUrl.length);
+      parts.push(
+        <React.Fragment key={keyIdx++}>
+          <a
+            href={cleanUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#1D4ED8] underline break-all"
+          >
+            {cleanUrl}
+          </a>
+          {trailing}
+        </React.Fragment>
+      );
+    } else if (token === DIMFLEET_SUPPORT_EMAIL) {
+      parts.push(
+        <a key={keyIdx++} href={`mailto:${token}`} className="text-[#1D4ED8] underline">
+          {token}
+        </a>
+      );
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+}
+
+const VerbatimLegalMarkdown: React.FC<{ markdown: string }> = ({ markdown }) => {
+  const blocks = useMemo(() => markdown.trim().split(/\n\n+/), [markdown]);
+
+  return (
+    <div className="space-y-5">
+      {blocks.map((block, idx) => {
+        const lines = block.split('\n');
+        const firstLine = lines[0].trim();
+
+        if (firstLine.startsWith('## ')) {
+          return (
+            <h2
+              key={idx}
+              className="text-lg font-bold text-[#0F172A] border-b border-[#DDD8CE] pb-1.5 pt-2"
+            >
+              {firstLine.slice(3).trim()}
+            </h2>
+          );
+        }
+
+        if (firstLine.startsWith('### ')) {
+          const rawHeading = firstLine.slice(4).trim();
+          const anchorMatch = rawHeading.match(/\s*\{#([a-zA-Z0-9_-]+)\}\s*$/);
+          const headingId = anchorMatch ? anchorMatch[1] : undefined;
+          const headingText = anchorMatch ? rawHeading.slice(0, anchorMatch.index).trim() : rawHeading;
+          const bodyLines = lines.slice(1);
+          const isList = bodyLines.length > 0 && bodyLines.every((l) => l.trim().startsWith('- '));
+
+          return (
+            <section key={idx} className="space-y-2">
+              <h3 id={headingId} className="text-base font-bold text-[#0F172A] border-b border-[#DDD8CE] pb-1">
+                {headingText}
+              </h3>
+              {isList ? (
+                <ul className="list-disc pl-5 space-y-1.5">
+                  {bodyLines.map((item, i) => (
+                    <li key={i}>{renderInlineMarkdown(item.trim().slice(2))}</li>
+                  ))}
+                </ul>
+              ) : (
+                bodyLines.length > 0 && <p>{renderInlineMarkdown(bodyLines.join(' '))}</p>
+              )}
+            </section>
+          );
+        }
+
+        if (lines.every((l) => l.trim().startsWith('- '))) {
+          return (
+            <ul key={idx} className="list-disc pl-5 space-y-1.5">
+              {lines.map((item, i) => (
+                <li key={i}>{renderInlineMarkdown(item.trim().slice(2))}</li>
+              ))}
+            </ul>
+          );
+        }
+
+        return <p key={idx}>{renderInlineMarkdown(lines.join(' '))}</p>;
+      })}
+    </div>
+  );
+};
+
 export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestClearData }) => {
+  const polarTermsMarkdown = useMemo(
+    () =>
+      renderPolarTermsSection({
+        productName: DIMFLEET_PRODUCT_NAME,
+        priceUsd: DIMFLEET_PRICE_USD,
+        billingType: DIMFLEET_BILLING_TYPE,
+        activationLimit: DIMFLEET_ACTIVATION_LIMIT,
+        supportEmail: DIMFLEET_SUPPORT_EMAIL,
+        operatorName: DIMFLEET_OPERATOR_NAME,
+      }),
+    []
+  );
+
+  const polarPrivacyMarkdown = useMemo(
+    () =>
+      renderPolarPrivacySection({
+        productName: DIMFLEET_PRODUCT_NAME,
+        subdomain: DIMFLEET_SUBDOMAIN,
+        supportEmail: DIMFLEET_SUPPORT_EMAIL,
+        operatorName: DIMFLEET_OPERATOR_NAME,
+      }),
+    []
+  );
+
   return (
     <main id="main-workbench" className="max-w-[760px] mx-auto px-4 sm:px-6 py-8 sm:py-10">
       <button
@@ -107,17 +268,17 @@ export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestC
           <header className="border-b border-[#DDD8CE] pb-4">
             <h1 className="text-2xl font-bold text-[#0F172A]">Terms of Service</h1>
             <p className="text-xs font-mono text-[#475569] mt-1.5">
-              Operator: RigorLabs · Contact: support@rigorlabs.dev · Effective: December 28, 2026
+              Operator: {DIMFLEET_OPERATOR_NAME} · Contact: {DIMFLEET_SUPPORT_EMAIL} · Effective: December 28, 2026
             </p>
           </header>
 
           <div className="bg-[#FBF5EE] border border-[#E7CFAF] rounded-lg p-4 text-xs text-[#334155] space-y-1.5">
             <p className="font-bold text-[#7C4A1D] uppercase tracking-wider text-[11px]">Plain-English Summary</p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>DimFleet is a 100% browser-local planning calculator operated by RigorLabs — not a carrier or broker.</li>
+              <li>DimFleet is a 100% browser-local planning calculator operated by {DIMFLEET_OPERATOR_NAME} — not a carrier or broker.</li>
               <li>Not affiliated with or endorsed by Shopify, UPS, FedEx, USPS, or Amazon.</li>
               <li>Always verify carrier rates/dimensions directly and back up your Shopify CSV before bulk imports.</li>
-              <li>DimFleet Pro Pack is a $29 USD one-time digital license (not a subscription) with a 14-day refund policy.</li>
+              <li>DimFleet Pro is a $29 USD one-time digital license (no subscription) processed by Polar Software, Inc. as Merchant of Record with a 14-day refund policy.</li>
             </ul>
           </div>
 
@@ -127,8 +288,11 @@ export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestC
             </h2>
             <p>
               DimFleet (<span className="num-spec">https://dimfleet.rigorlabs.dev</span>) is operated by{' '}
-              <strong>RigorLabs</strong> (<a href="mailto:support@rigorlabs.dev" className="text-[#1D4ED8] underline">support@rigorlabs.dev</a>).
-              DimFleet is provided strictly as a client-side informational packaging geometry, dimensional-weight simulation, and CSV formatting utility.
+              <strong>{DIMFLEET_OPERATOR_NAME}</strong> (
+              <a href={`mailto:${DIMFLEET_SUPPORT_EMAIL}`} className="text-[#1D4ED8] underline">
+                {DIMFLEET_SUPPORT_EMAIL}
+              </a>
+              ). DimFleet is provided strictly as a client-side informational packaging geometry, dimensional-weight simulation, and CSV formatting utility.
             </p>
           </section>
 
@@ -155,26 +319,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestC
             </p>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-[#0F172A] border-b border-[#DDD8CE] pb-1">
-              5. DimFleet Pro Pack ($29 One-Time Digital License) &amp; 14-Day Refund Policy
-            </h2>
-            <p>
-              The DimFleet Free Tier is available at $0 for unlimited single-SKU checks and up to 5 SKUs in batch mode. The{' '}
-              <strong>DimFleet Pro Pack</strong> is offered as a <strong>$29 USD one-time payment</strong> (not a recurring subscription) granting a single-business/operator browser-local Pro License Key. When live self-serve checkout opens, applicable sales tax or VAT will be handled by our designated Merchant of Record. We offer a plain-English{' '}
-              <strong>14-day refund policy</strong> for defective or unused Pro License Keys, or any broader refund rights required by mandatory consumer law — simply email{' '}
-              <a href="mailto:support@rigorlabs.dev" className="text-[#1D4ED8] underline">support@rigorlabs.dev</a>.
-            </p>
-          </section>
-
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-[#0F172A] border-b border-[#DDD8CE] pb-1">
-              6. &ldquo;AS-IS&rdquo; Warranty Disclaimer &amp; Limitation of Liability
-            </h2>
-            <p>
-              DimFleet is provided on an <strong>&ldquo;AS-IS&rdquo;</strong> and <strong>&ldquo;AS-AVAILABLE&rdquo;</strong> basis without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, or carrier invoice parity. To the maximum extent permitted by applicable law, RigorLabs shall not be liable for any indirect, incidental, special, consequential, or lost-profit damages, carrier billing adjustments, or store configuration errors. RigorLabs&apos; aggregate liability for any claim arising out of or relating to DimFleet shall not exceed the total amount you actually paid to RigorLabs in the twelve (12) months preceding the claim (or <strong>$0 USD</strong> for Free Tier use).
-            </p>
-          </section>
+          <VerbatimLegalMarkdown markdown={polarTermsMarkdown} />
         </article>
       )}
 
@@ -183,7 +328,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestC
           <header className="border-b border-[#DDD8CE] pb-4">
             <h1 className="text-2xl font-bold text-[#0F172A]">Privacy Policy</h1>
             <p className="text-xs font-mono text-[#475569] mt-1.5">
-              Operator: RigorLabs · Contact: support@rigorlabs.dev · Effective: December 28, 2026
+              Operator: {DIMFLEET_OPERATOR_NAME} · Contact: {DIMFLEET_SUPPORT_EMAIL} · Effective: December 28, 2026
             </p>
           </header>
 
@@ -197,9 +342,10 @@ export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestC
               1. 100% Browser-Local Storage (Zero Server Catalog Uploads)
             </h2>
             <p>
-              DimFleet runs entirely client-side as a static web application. Your SKU lists, dimensions, actual weights, monthly unit counts, custom corrugated box sizes, editable carrier benchmarks, and locally validated Pro License Key are stored solely in your web browser&apos;s{' '}
+              DimFleet runs entirely client-side as a static web application. Your SKU lists, dimensions, actual weights, monthly unit counts, custom corrugated box sizes, editable carrier benchmarks, and minimal non-personal license unlock record are stored solely in your web browser&apos;s{' '}
               <code className="font-mono text-xs bg-[#F1EFEA] px-1 py-0.5 rounded">localStorage</code> under{' '}
-              <code className="font-mono text-xs bg-[#F1EFEA] px-1 py-0.5 rounded">dimfleet_*</code> keys. RigorLabs does not operate a backend catalog database and never receives, stores, or inspects your SKU data.
+              <code className="font-mono text-xs bg-[#F1EFEA] px-1 py-0.5 rounded">dimfleet_*</code> and{' '}
+              <code className="font-mono text-xs bg-[#F1EFEA] px-1 py-0.5 rounded">rl_ck_license_dimfleet</code> keys. {DIMFLEET_OPERATOR_NAME} does not operate a backend catalog database and never receives, stores, or inspects your SKU data.
             </p>
           </section>
 
@@ -221,26 +367,9 @@ export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestC
             </p>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-[#0F172A] border-b border-[#DDD8CE] pb-1">
-              4. Day-1 Pro Priority Access Email Path (<code className="font-mono text-sm">mailto:</code>)
-            </h2>
-            <p>
-              Before live self-serve checkout opens, requesting priority checkout access uses a standard{' '}
-              <code className="font-mono text-xs bg-[#F1EFEA] px-1 py-0.5 rounded">mailto:support@rigorlabs.dev</code>{' '}
-              email link from your own email client — DimFleet stores zero waitlist PII on any server database or KV store. If you email us at{' '}
-              <a href="mailto:support@rigorlabs.dev" className="text-[#1D4ED8] underline">support@rigorlabs.dev</a>, we use your email address solely to reply to your inquiry or send your requested one-time $29 checkout link (no newsletters, no third-party selling). You may request deletion of email correspondence at any time under GDPR/CCPA by emailing{' '}
-              <a href="mailto:support@rigorlabs.dev" className="text-[#1D4ED8] underline">support@rigorlabs.dev</a>, and priority-access correspondence is deleted within 90 days after fulfillment.
-            </p>
-          </section>
+          <VerbatimLegalMarkdown markdown={polarPrivacyMarkdown} />
 
-          <section className="space-y-3">
-            <h2 className="text-base font-bold text-[#0F172A] border-b border-[#DDD8CE] pb-1">
-              5. Erase Your Local Browser Data
-            </h2>
-            <p>
-              You can clear every locally stored DimFleet SKU, custom box, edited preset, and license key from this browser at any time with one click:
-            </p>
+          <section className="space-y-3 pt-2">
             <button
               type="button"
               onClick={onRequestClearData}
@@ -258,12 +387,12 @@ export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestC
           <header className="border-b border-[#DDD8CE] pb-4">
             <h1 className="text-2xl font-bold text-[#0F172A]">Open-Source Licenses &amp; Notices</h1>
             <p className="text-xs font-mono text-[#475569] mt-1.5">
-              Permissive OSS Policy: MIT / Apache-2.0 / BSD / ISC · Zero GPL / AGPL / LGPL / SSPL / BUSL · Zero npm xlsx
+              Permissive OSS Policy: MIT / Apache-2.0 / BSD / ISC · Zero GPL / AGPL / LGPL / SSPL / BUSL · Zero npm xlsx · Zero Unpinned CDN Scripts
             </p>
           </header>
 
           <p className="text-sm">
-            DimFleet&apos;s CSV parser, formula-injection sanitizer, 6-axis 3D box-fit engine, Cliff Radar, Box-Fleet Solver, isometric SVG renderer, and UI icons are original first-party code authored by RigorLabs. The third-party open-source packages used to build and run DimFleet are listed below:
+            DimFleet&apos;s CSV parser, formula-injection sanitizer, 6-axis 3D box-fit engine, Cliff Radar, Box-Fleet Solver, isometric SVG renderer, UI icons, and vendored RigorLabs checkout kit (<code className="font-mono text-xs">checkout-kit.ts</code> / <code className="font-mono text-xs">legal-templates.ts</code>, MIT) are original first-party code authored by RigorLabs. The third-party open-source packages used to build and run DimFleet are listed below:
           </p>
 
           <div className="overflow-x-auto border border-[#DDD8CE] rounded-lg">

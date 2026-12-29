@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DIMFLEET_PRODUCT_SLUG,
+  createDimFleetCheckoutConfig,
+} from './config/checkout';
 import {
   COMPLIANCE_COPY,
   FREE_BATCH_SKU_LIMIT,
@@ -14,8 +18,13 @@ import {
   sortDimsDesc,
   validateSku,
 } from './engine/calculator';
-import { validateProLicenseKey } from './engine/license';
 import { decodeShareAuditHash, encodeShareAuditHash } from './engine/share';
+import {
+  clearLicenseStorage,
+  getStoredLicense,
+  initCheckoutKit,
+  type CheckoutKitInstance,
+} from './vendor/checkout-kit';
 import type {
   AllPresets,
   CarrierPresetId,
@@ -41,7 +50,6 @@ import { LegalPages } from './components/LegalPages';
 import {
   ClearDataModal,
   FleetSpecExportModal,
-  ProModal,
   ShareAuditModal,
   ShopifyExportModal,
   type ProTriggerSource,
@@ -138,24 +146,17 @@ export function App() {
     return saved ?? 'candle_home';
   });
 
-  const [proKey, setProKey] = useState<string | null>(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEYS.PRO_KEY);
-      return saved && validateProLicenseKey(saved) ? saved : null;
-    } catch {
-      return null;
-    }
-  });
-  const isPro = Boolean(proKey);
+  const [isPro, setIsPro] = useState<boolean>(() =>
+    Boolean(getStoredLicense(DIMFLEET_PRODUCT_SLUG))
+  );
+  const checkoutKitRef = useRef<CheckoutKitInstance | null>(null);
+  const checkoutPillRef = useRef<HTMLSpanElement | null>(null);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('batch');
   const [selectedSkuId, setSelectedSkuId] = useState<string | null>(() => skus[2]?.id ?? skus[0]?.id ?? null);
   const [previewCliffCandidate, setPreviewCliffCandidate] = useState<CliffCandidate | null>(null);
 
   // Modals & notifications
-  const [proModalOpen, setProModalOpen] = useState(false);
-  const [proTrigger, setProTrigger] = useState<ProTriggerSource>('Header CTA');
-  const [proDetectedSkus, setProDetectedSkus] = useState<number | undefined>(undefined);
   const [shopifyModalOpen, setShopifyModalOpen] = useState(false);
   const [fleetSpecModalOpen, setFleetSpecModalOpen] = useState(false);
   const [packPreviewOpen, setPackPreviewOpen] = useState(false);
@@ -184,13 +185,62 @@ export function App() {
   }, []);
 
   const navigate = (path: string) => {
-    const target = normalizeRoute(path);
-    if (window.location.pathname !== target) {
-      window.history.pushState({}, '', target);
+    const [rawPathname, rawHash] = path.split('#');
+    const target = normalizeRoute(rawPathname || '/');
+    const hashSuffix = rawHash ? `#${rawHash}` : '';
+    const fullTarget = `${target}${hashSuffix}`;
+    if (`${window.location.pathname}${window.location.hash}` !== fullTarget) {
+      window.history.pushState({}, '', fullTarget);
     }
     setRoute(target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (rawHash) {
+      window.requestAnimationFrame(() => {
+        const anchorEl = document.getElementById(rawHash);
+        if (anchorEl) {
+          anchorEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
+
+  // Mount shared RigorLabs checkout-kit (Polar.sh MoR + https://license.rigorlabs.dev)
+  useEffect(() => {
+    const kit = initCheckoutKit(
+      createDimFleetCheckoutConfig({
+        onEntitlementChange: (nextIsPro) => {
+          setIsPro(nextIsPro);
+        },
+      }),
+      {
+        pillContainer: checkoutPillRef.current,
+      }
+    );
+    checkoutKitRef.current = kit;
+    setIsPro(kit.isPro());
+    void kit.revalidateIfStale();
+
+    const handleModalLegalLink = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.('[data-rl-ck-backdrop] a[href^="/"]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const href = anchor.getAttribute('href');
+      if (!href) return;
+      e.preventDefault();
+      kit.close();
+      navigate(href);
+    };
+
+    document.addEventListener('click', handleModalLegalLink);
+    return () => {
+      document.removeEventListener('click', handleModalLegalLink);
+      kit.destroy();
+      checkoutKitRef.current = null;
+    };
+  }, []);
 
   // Persist to localStorage (only when NOT in read-only shared snapshot mode)
   useEffect(() => {
@@ -281,10 +331,8 @@ export function App() {
   }, [shareModalOpen, carrierId, fleetK, validBatchSkus, boxes]);
 
   // Handlers
-  const openProModal = (trigger: ProTriggerSource, detectedCount?: number) => {
-    setProTrigger(trigger);
-    setProDetectedSkus(detectedCount);
-    setProModalOpen(true);
+  const openProModal = (_trigger: ProTriggerSource, _detectedCount?: number) => {
+    checkoutKitRef.current?.open();
   };
 
   const handleLoadSample = (sampleId: 'candle_home' | 'apparel_cushion' | 'amazon_fba') => {
@@ -408,6 +456,8 @@ export function App() {
     } catch {
       // ignore
     }
+    clearLicenseStorage(DIMFLEET_PRODUCT_SLUG);
+    checkoutKitRef.current?.clearLicense();
     if (window.location.hash) {
       window.history.replaceState({}, '', window.location.pathname);
     }
@@ -419,7 +469,7 @@ export function App() {
     setCarrierId('ups_fedex');
     setFleetK(4);
     setActiveSampleId('candle_home');
-    setProKey(null);
+    setIsPro(false);
     setSelectedSkuId(freshSkus[2]?.id ?? freshSkus[0]?.id ?? null);
     setPreviewCliffCandidate(null);
     notify('All local DimFleet data cleared from this browser.');
@@ -478,15 +528,11 @@ export function App() {
           )}
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <span
-              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                isPro
-                  ? 'bg-[#0F172A] text-[#F8FAFC] border-[#0F172A]'
-                  : 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]'
-              }`}
-            >
-              {isPro ? 'Pro Active' : 'Free · 5 SKUs'}
-            </span>
+            {!isPro && (
+              <span className="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]">
+                Free · 5 SKUs
+              </span>
+            )}
 
             {route === '/' && (
               <button
@@ -508,14 +554,7 @@ export function App() {
               Clear Local Data
             </button>
 
-            <button
-              type="button"
-              onClick={() => openProModal('Header CTA')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold shrink-0"
-            >
-              <span className="w-2 h-2 rounded-full bg-[#E2A96F]" aria-hidden="true" />
-              {isPro ? 'Pro License' : 'Pro Pack ($29)'}
-            </button>
+            <span ref={checkoutPillRef} className="inline-flex shrink-0" />
           </div>
         </div>
 
@@ -953,32 +992,6 @@ export function App() {
       <GlobalFooter onNavigate={navigate} onRequestClearData={() => setClearModalOpen(true)} />
 
       {/* Modals */}
-      <ProModal
-        open={proModalOpen}
-        onClose={() => setProModalOpen(false)}
-        isPro={isPro}
-        proKey={proKey}
-        trigger={proTrigger}
-        detectedSkuCount={proDetectedSkus}
-        onActivateProKey={(normalized) => {
-          setProKey(normalized);
-          try {
-            window.localStorage.setItem(STORAGE_KEYS.PRO_KEY, normalized);
-          } catch {
-            // ignore
-          }
-        }}
-        onDeactivateProKey={() => {
-          setProKey(null);
-          try {
-            window.localStorage.removeItem(STORAGE_KEYS.PRO_KEY);
-          } catch {
-            // ignore
-          }
-        }}
-        onNotify={(msg) => notify(msg)}
-      />
-
       <ShopifyExportModal
         open={shopifyModalOpen}
         onClose={() => setShopifyModalOpen(false)}

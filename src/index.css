@@ -1,5 +1,21 @@
 /* Zero external @import or Google Fonts URLs — strictly 100% local system stacks */
 @import "tailwindcss";
+@import "./vendor/checkout-kit.css";
+
+/* DimFleet Precision Studio / technical slate-blue theme overrides for checkout-kit (WCAG AA >= 4.5:1) */
+:root {
+  --rl-ck-bg: #FFFFFF;
+  --rl-ck-surface: #F7F5F0;
+  --rl-ck-text: #0F172A;
+  --rl-ck-muted: #475569;
+  --rl-ck-accent: #1D4ED8;
+  --rl-ck-accent-text: #FFFFFF;
+  --rl-ck-border: #DDD8CE;
+  --rl-ck-danger: #B91C1C;
+  --rl-ck-success: #065F46;
+  --rl-ck-radius: 12px;
+  --rl-ck-font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
 
 @theme {
   --color-df-canvas: #F7F5F0;
@@ -104,7 +120,8 @@ body {
     print-color-adjust: exact;
   }
 
-  .no-print {
+  .no-print,
+  .rl-ck-root {
     display: none !important;
   }
 

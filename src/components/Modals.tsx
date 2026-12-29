@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CHECKOUT_MODE } from '../config/checkout';
 import { COMPLIANCE_COPY } from '../engine/constants';
 import { buildBoxFleetSpecCsv, buildShopifyDimWeightCsv, buildShopifyRows } from '../engine/csv';
 import type { SkuCliffResult, SkuEvaluation } from '../engine/types';
@@ -46,7 +47,9 @@ function triggerCsvDownload(filename: string, content: string) {
 interface ShopifyExportModalProps {
   open: boolean;
   onClose: () => void;
-  evals: SkuEvaluation[];
+  fleetEvals: SkuEvaluation[];
+  unconstrainedEvals: SkuEvaluation[];
+  fleetK: 3 | 4 | 5;
   isPro: boolean;
   onOpenProModal: () => void;
   onNotify: (msg: string) => void;
@@ -55,33 +58,43 @@ interface ShopifyExportModalProps {
 export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
   open,
   onClose,
-  evals,
+  fleetEvals,
+  unconstrainedEvals,
+  fleetK,
   isPro,
   onOpenProModal,
   onNotify,
 }) => {
   const [acknowledged, setAcknowledged] = useState(false);
   const [includeTare, setIncludeTare] = useState(true);
+  const [useFleetSync, setUseFleetSync] = useState(true);
 
   useEscapeToClose(open, onClose);
 
-  // DF-C3: Checkbox MUST reset to unchecked every time modal opens
+  // DF-C3: Checkbox MUST reset to unchecked every time modal opens; default to Fleet-Synced evals
   useEffect(() => {
     if (open) {
       setAcknowledged(false);
+      setUseFleetSync(true);
     }
   }, [open]);
 
   if (!open) return null;
 
-  const previewRows = buildShopifyRows(evals, includeTare).slice(0, 3);
+  const activeEvals = useFleetSync ? fleetEvals : unconstrainedEvals;
+  const previewRows = buildShopifyRows(activeEvals, includeTare).slice(0, 3);
   const today = new Date().toISOString().slice(0, 10);
 
   const handleDownload = () => {
-    if (!acknowledged || !isPro || evals.length === 0) return;
-    const csv = buildShopifyDimWeightCsv(evals, includeTare);
-    triggerCsvDownload(`dimfleet-shopify-dim-weights-${today}.csv`, csv);
-    onNotify(`Downloaded Shopify DIM-Adjusted Weight CSV (${evals.length} SKUs).`);
+    if (!acknowledged || !isPro || activeEvals.length === 0) return;
+    const csv = buildShopifyDimWeightCsv(activeEvals, includeTare);
+    const suffix = useFleetSync ? `fleet-k${fleetK}` : 'unconstrained';
+    triggerCsvDownload(`dimfleet-shopify-dim-weights-${suffix}-${today}.csv`, csv);
+    onNotify(
+      `Downloaded Shopify DIM-Adjusted Weight CSV (${activeEvals.length} SKUs · ${
+        useFleetSync ? `${fleetK}-Box Fleet Synced` : 'Unconstrained'
+      }).`
+    );
     onClose();
   };
 
@@ -94,10 +107,10 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white border border-[#DDD8CE] rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[92vh] overflow-y-auto"
+        className="bg-white border border-[#CBD5E1] rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[#DDD8CE] bg-[#F7F5F0] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-between gap-3">
           <div>
             <h2 id="shopify-export-title" className="text-sm sm:text-base font-bold text-[#0F172A]">
               Export Shopify &ldquo;DIM-Adjusted Weight&rdquo; CSV
@@ -110,7 +123,7 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Shopify CSV modal"
-            className="p-2 rounded-md text-[#475569] hover:text-[#0F172A] hover:bg-[#E6E2D8]"
+            className="p-2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded-md text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E8F0]"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -128,6 +141,46 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
             </div>
           </div>
 
+          {/* Fleet-Synced vs Unconstrained Box Assignment Toggle (defaults to Fleet-Synced) */}
+          <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-[#0F172A]">Box Assignment Source</span>
+              <span className="text-[11px] font-mono text-[#1E40AF]">
+                {useFleetSync ? `Synced to Optimal ${fleetK}-Box Fleet` : 'Unconstrained Best Box / SKU'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5" role="radiogroup" aria-label="Box assignment source">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={useFleetSync}
+                onClick={() => setUseFleetSync(true)}
+                className={`px-3 py-2 min-h-[44px] sm:min-h-[36px] rounded-md border text-left transition-colors ${
+                  useFleetSync
+                    ? 'bg-[#EFF6FF] border-[#1D4ED8] text-[#1E40AF] font-semibold'
+                    : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#64748B]'
+                }`}
+              >
+                <div className="text-xs">Optimal {fleetK}-Box Fleet (Recommended)</div>
+                <div className="text-[10px] text-[#475569] font-normal">Matches Pack-Station &amp; Fleet Solver cartons</div>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!useFleetSync}
+                onClick={() => setUseFleetSync(false)}
+                className={`px-3 py-2 min-h-[44px] sm:min-h-[36px] rounded-md border text-left transition-colors ${
+                  !useFleetSync
+                    ? 'bg-[#EFF6FF] border-[#1D4ED8] text-[#1E40AF] font-semibold'
+                    : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#64748B]'
+                }`}
+              >
+                <div className="text-xs">Unconstrained Best Box per SKU</div>
+                <div className="text-[10px] text-[#475569] font-normal">Uses full active 25-box library per SKU</div>
+              </button>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-[#334155] cursor-pointer">
               <input
@@ -139,15 +192,15 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
               Include Box Tare Weight in actual gross weight comparison
             </label>
             <span className="text-[11px] font-mono text-[#475569]">
-              Previewing first {previewRows.length} of {evals.length} valid SKUs
+              Previewing first {previewRows.length} of {activeEvals.length} valid SKUs
             </span>
           </div>
 
           {/* 3-Row Live Preview Table */}
-          <div className="overflow-x-auto border border-[#DDD8CE] rounded-lg">
+          <div className="overflow-x-auto border border-[#CBD5E1] rounded-lg">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-[#F1EFEA] text-[#475569] text-[10px] uppercase tracking-wider">
+                <tr className="bg-[#F1F5F9] text-[#475569] text-[10px] uppercase tracking-wider">
                   <th className="p-2 text-left">Handle</th>
                   <th className="p-2 text-left">Variant SKU</th>
                   <th className="p-2 text-right">Original Wt</th>
@@ -156,7 +209,7 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
                   <th className="p-2 text-center">Unit</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DDD8CE] num-spec">
+              <tbody className="divide-y divide-[#E2E8F0] num-spec">
                 {previewRows.map((row) => (
                   <tr key={row.handle}>
                     <td className="p-2 text-[#334155]">{row.handle}</td>
@@ -191,23 +244,23 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
           </label>
 
           {/* Footer Actions */}
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#DDD8CE]">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded border border-[#DDD8CE] text-xs font-semibold text-[#334155] hover:bg-[#F7F5F0]"
+              className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"
             >
               Cancel
             </button>
             {isPro ? (
               <button
                 type="button"
-                disabled={!acknowledged || evals.length === 0}
+                disabled={!acknowledged || activeEvals.length === 0}
                 onClick={handleDownload}
-                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[40px] rounded bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold"
               >
                 <IconDownload className="w-4 h-4" />
-                Download Shopify CSV ({evals.length} SKUs)
+                Download Shopify CSV ({activeEvals.length} SKUs)
               </button>
             ) : (
               <button
@@ -216,9 +269,11 @@ export const ShopifyExportModal: React.FC<ShopifyExportModalProps> = ({
                   onClose();
                   onOpenProModal();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[40px] rounded bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold"
               >
-                Unlock Pro Pack ($29 One-Time) to Download
+                {CHECKOUT_MODE === 'waitlist'
+                  ? 'Request Pro Early Access / Enter Key ($29 One-Time)'
+                  : 'Unlock Pro Pack ($29 One-Time) to Download'}
               </button>
             )}
           </div>
@@ -274,10 +329,10 @@ export const FleetSpecExportModal: React.FC<FleetSpecExportModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white border border-[#DDD8CE] rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[92vh] overflow-y-auto"
+        className="bg-white border border-[#CBD5E1] rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[#DDD8CE] bg-[#F7F5F0] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-between gap-3">
           <div>
             <h2 id="fleet-export-title" className="text-sm sm:text-base font-bold text-[#0F172A]">
               Export Full Box-Fleet Spec CSV
@@ -290,17 +345,17 @@ export const FleetSpecExportModal: React.FC<FleetSpecExportModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Box-Fleet Spec modal"
-            className="p-2 rounded-md text-[#475569] hover:text-[#0F172A] hover:bg-[#E6E2D8]"
+            className="p-2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded-md text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E8F0]"
           >
             <IconClose className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 space-y-4 text-xs">
-          <div className="overflow-x-auto border border-[#DDD8CE] rounded-lg">
+          <div className="overflow-x-auto border border-[#CBD5E1] rounded-lg">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-[#F1EFEA] text-[#475569] text-[10px] uppercase tracking-wider">
+                <tr className="bg-[#F1F5F9] text-[#475569] text-[10px] uppercase tracking-wider">
                   <th className="p-2 text-left">SKU</th>
                   <th className="p-2 text-left">Box Code</th>
                   <th className="p-2 text-right">Void %</th>
@@ -309,14 +364,14 @@ export const FleetSpecExportModal: React.FC<FleetSpecExportModalProps> = ({
                   <th className="p-2 text-right">Est. Cliff Savings</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DDD8CE] num-spec">
+              <tbody className="divide-y divide-[#E2E8F0] num-spec">
                 {preview.map((ev) => {
                   const cliff = cliffBySkuId[ev.sku.id];
                   const rec = cliff?.bestSingleAxis ?? cliff?.bestAnyAxis ?? null;
                   return (
                     <tr key={ev.sku.id}>
                       <td className="p-2 font-semibold text-[#0F172A]">{ev.sku.sku}</td>
-                      <td className="p-2 text-[#7C4A1D] font-semibold">{ev.box.code}</td>
+                      <td className="p-2 text-[#1E40AF] font-semibold">{ev.box.code}</td>
                       <td className="p-2 text-right">{ev.fit.airVoidPct.toFixed(1)}%</td>
                       <td className="p-2 text-right">{ev.cost.billableWeightLb} lb</td>
                       <td className="p-2 text-right">${ev.monthlyTotalUsd.toFixed(2)}</td>
@@ -336,11 +391,11 @@ export const FleetSpecExportModal: React.FC<FleetSpecExportModalProps> = ({
             <code className="font-mono">-</code>, <code className="font-mono">@</code>, tab, and carriage return characters per RFC-4180 safety rules.
           </p>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#DDD8CE]">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded border border-[#DDD8CE] text-xs font-semibold text-[#334155]"
+              className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"
             >
               Cancel
             </button>
@@ -349,7 +404,7 @@ export const FleetSpecExportModal: React.FC<FleetSpecExportModalProps> = ({
                 type="button"
                 disabled={evals.length === 0}
                 onClick={handleDownload}
-                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[40px] rounded bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold"
               >
                 <IconDownload className="w-4 h-4" />
                 Download Box-Fleet Spec CSV ({evals.length} SKUs)
@@ -361,9 +416,11 @@ export const FleetSpecExportModal: React.FC<FleetSpecExportModalProps> = ({
                   onClose();
                   onOpenProModal();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[40px] rounded bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold"
               >
-                Unlock Pro Pack ($29 One-Time) to Download
+                {CHECKOUT_MODE === 'waitlist'
+                  ? 'Request Pro Early Access / Enter Key ($29 One-Time)'
+                  : 'Unlock Pro Pack ($29 One-Time) to Download'}
               </button>
             )}
           </div>
@@ -419,12 +476,12 @@ export const ShareAuditModal: React.FC<ShareAuditModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white border border-[#DDD8CE] rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-lg w-full overflow-hidden"
+        className="bg-white border border-[#CBD5E1] rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-lg w-full overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[#DDD8CE] bg-[#F7F5F0] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <IconLink className="w-4 h-4 text-[#7C4A1D]" />
+            <IconLink className="w-4 h-4 text-[#1D4ED8]" />
             <h2 id="share-modal-title" className="text-sm sm:text-base font-bold text-[#0F172A]">
               Share Read-Only Audit Link
             </h2>
@@ -433,7 +490,7 @@ export const ShareAuditModal: React.FC<ShareAuditModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Share dialog"
-            className="p-2 rounded-md text-[#475569] hover:text-[#0F172A] hover:bg-[#E6E2D8]"
+            className="p-2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded-md text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E8F0]"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -456,12 +513,12 @@ export const ShareAuditModal: React.FC<ShareAuditModalProps> = ({
                   readOnly
                   value={shareUrl ?? ''}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="flex-1 h-10 px-2.5 rounded border border-[#758294] bg-[#F7F5F0] num-spec text-xs text-[#334155]"
+                  className="flex-1 h-11 sm:h-10 px-2.5 rounded border border-[#94A3B8] bg-[#F8FAFC] num-spec text-xs text-[#334155]"
                 />
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="h-10 px-4 rounded bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold shrink-0 inline-flex items-center justify-center gap-1.5"
+                  className="h-11 sm:h-10 px-4 rounded bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold shrink-0 inline-flex items-center justify-center gap-1.5"
                 >
                   <IconCopy className="w-3.5 h-3.5" />
                   {copied ? 'Copied ✓' : 'Copy Share Link'}
@@ -471,7 +528,7 @@ export const ShareAuditModal: React.FC<ShareAuditModalProps> = ({
           )}
 
           {/* Mandatory DF-C6 Verbatim Counsel Section 5.1 #3 Inline Privacy Notice */}
-          <div className="bg-[#F1EFEA] border border-[#DDD8CE] rounded-md p-3 text-xs text-[#334155] leading-relaxed">
+          <div className="bg-[#F1F5F9] border border-[#CBD5E1] rounded-md p-3 text-xs text-[#334155] leading-relaxed">
             {COMPLIANCE_COPY.urlHashNotice}
           </div>
         </div>
@@ -501,10 +558,10 @@ export const ClearDataModal: React.FC<ClearDataModalProps> = ({ open, onClose, o
       onClick={onClose}
     >
       <div
-        className="bg-white border border-[#DDD8CE] rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-md w-full overflow-hidden"
+        className="bg-white border border-[#CBD5E1] rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-md w-full overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[#DDD8CE] bg-[#FEF2F2] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#CBD5E1] bg-[#FEF2F2] flex items-center justify-between">
           <div className="flex items-center gap-2 text-[#991B1B]">
             <IconTrash className="w-4 h-4" />
             <h2 id="clear-data-title" className="text-sm font-bold">
@@ -515,7 +572,7 @@ export const ClearDataModal: React.FC<ClearDataModalProps> = ({ open, onClose, o
             type="button"
             onClick={onClose}
             aria-label="Cancel clear data"
-            className="p-1.5 rounded text-[#991B1B] hover:bg-[#FEE2E2]"
+            className="p-2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded text-[#991B1B] hover:bg-[#FEE2E2]"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -530,7 +587,7 @@ export const ClearDataModal: React.FC<ClearDataModalProps> = ({ open, onClose, o
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded border border-[#DDD8CE] font-semibold text-[#334155] hover:bg-[#F7F5F0]"
+              className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded border border-[#CBD5E1] font-semibold text-[#334155] hover:bg-[#F8FAFC]"
             >
               Cancel
             </button>
@@ -540,7 +597,7 @@ export const ClearDataModal: React.FC<ClearDataModalProps> = ({ open, onClose, o
                 onConfirmClear();
                 onClose();
               }}
-              className="px-4 py-2 rounded bg-[#B91C1C] hover:bg-[#991B1B] text-white font-semibold"
+              className="px-4 py-2 min-h-[44px] sm:min-h-[38px] rounded bg-[#B91C1C] hover:bg-[#991B1B] text-white font-semibold"
             >
               Yes, Clear Local Data
             </button>

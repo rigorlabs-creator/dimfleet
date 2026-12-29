@@ -7,12 +7,14 @@ interface CliffRadarPanelProps {
   evals: SkuEvaluation[];
   cliffs: SkuCliffResult[];
   onInspectCliff: (skuId: string, candidate: CliffCandidate | null) => void;
+  onApplyTrim: (skuId: string, candidate: CliffCandidate) => void;
 }
 
 export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
   evals,
   cliffs,
   onInspectCliff,
+  onApplyTrim,
 }) => {
   const [effortMode, setEffortMode] = useState<'single_axis' | 'all_axis'>('single_axis');
   const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'near' | 'optimal'>('all');
@@ -73,19 +75,19 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
     <section
       id="cliff-radar"
       aria-label="Packaging Cliff Radar and Estimated Planning Savings"
-      className="bg-white border border-[#DDD8CE] rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 space-y-4"
+      className="bg-white border border-[#CBD5E1] rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 space-y-4"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#7C4A1D]">
+          <p className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#1D4ED8]">
             02 / PACKAGING CLIFF RADAR (-0.25&quot; · -0.50&quot; · -1.00&quot;)
           </p>
           <div className="flex flex-wrap items-center gap-2 mt-0.5">
             <h2 className="text-base sm:text-lg font-semibold text-[#0F172A]">
               Ranked Annual Savings &amp; Cliff Alerts
             </h2>
-            <span className="bg-[#F1EFEA] text-[#475569] text-[11px] font-mono font-semibold px-2 py-0.5 rounded">
+            <span className="bg-[#F1F5F9] text-[#475569] text-[11px] font-mono font-semibold px-2 py-0.5 rounded border border-[#E2E8F0]">
               Estimated Planning Savings
             </span>
           </div>
@@ -95,11 +97,11 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
         </div>
 
         {/* Effort Toggle */}
-        <div className="inline-flex flex-wrap rounded-md border border-[#DDD8CE] bg-[#F7F5F0] p-0.5 text-xs">
+        <div className="inline-flex flex-wrap rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-0.5 text-xs">
           <button
             type="button"
             onClick={() => setEffortMode('single_axis')}
-            className={`px-2.5 py-1.5 rounded font-semibold transition-colors ${
+            className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-0 rounded font-semibold transition-colors ${
               effortMode === 'single_axis' ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
@@ -108,7 +110,7 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
           <button
             type="button"
             onClick={() => setEffortMode('all_axis')}
-            className={`px-2.5 py-1.5 rounded font-semibold transition-colors ${
+            className={`px-2.5 py-1.5 min-h-[44px] sm:min-h-0 rounded font-semibold transition-colors ${
               effortMode === 'all_axis' ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
@@ -119,7 +121,7 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
 
       {/* 4 KPI Strip Cards */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <div className="p-3 rounded-lg border border-[#DDD8CE] bg-[#F7F5F0]/60">
+        <div className="p-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC]">
           <div className="text-[11px] uppercase tracking-wider font-semibold text-[#475569]">
             Est. Monthly Spend
           </div>
@@ -141,7 +143,7 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
           </div>
         </div>
 
-        <div className="p-3 rounded-lg border border-[#DDD8CE] bg-[#F7F5F0]/60">
+        <div className="p-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC]">
           <div className="text-[11px] uppercase tracking-wider font-semibold text-[#475569]">
             DIM Penalty Rate
           </div>
@@ -152,7 +154,7 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
           <div className="text-[11px] text-[#475569] mt-1">Avg {kpis.avgMultiplier.toFixed(1)}× billable/gross</div>
         </div>
 
-        <div className="p-3 rounded-lg border border-[#DDD8CE] bg-[#F7F5F0]/60">
+        <div className="p-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC]">
           <div className="text-[11px] uppercase tracking-wider font-semibold text-[#475569]">
             Surcharge / Tier Alerts
           </div>
@@ -177,10 +179,10 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
             key={key}
             type="button"
             onClick={() => setSeverityFilter(key)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+            className={`px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-full text-xs font-semibold border transition-colors ${
               severityFilter === key
                 ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                : 'bg-white text-[#334155] border-[#DDD8CE] hover:border-[#758294]'
+                : 'bg-white text-[#334155] border-[#CBD5E1] hover:border-[#64748B]'
             }`}
           >
             {label}
@@ -189,20 +191,20 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
       </div>
 
       {/* Ranked Cliff Alert Table */}
-      <div className="overflow-x-auto border border-[#DDD8CE] rounded-lg">
-        <table className="w-full min-w-[760px] text-xs border-collapse">
+      <div className="overflow-x-auto border border-[#CBD5E1] rounded-lg">
+        <table className="w-full min-w-[820px] text-xs border-collapse">
           <thead>
-            <tr className="bg-[#F1EFEA] text-[#475569] text-[10px] uppercase tracking-wider">
+            <tr className="bg-[#F1F5F9] text-[#475569] text-[10px] uppercase tracking-wider">
               <th className="p-2.5 text-left">Severity</th>
               <th className="p-2.5 text-left">SKU &amp; Product</th>
               <th className="p-2.5 text-left">Current Box / Tier</th>
               <th className="p-2.5 text-left">Recommended Trim Action</th>
               <th className="p-2.5 text-right">Est. Savings / Unit</th>
               <th className="p-2.5 text-right">Est. Annual Savings</th>
-              <th className="p-2.5 text-right">Inspect</th>
+              <th className="p-2.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#DDD8CE] bg-white">
+          <tbody className="divide-y divide-[#E2E8F0] bg-white">
             {rankedRows.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-6 text-center text-[#475569]">
@@ -216,7 +218,7 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
 
                 return (
                   <React.Fragment key={row.skuId}>
-                    <tr className="hover:bg-[#F7F5F0]/70">
+                    <tr className="hover:bg-[#F8FAFC]">
                       <td className="p-2.5 whitespace-nowrap">
                         {row.severity === 'critical' ? (
                           <span className="inline-flex items-center gap-1 bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] font-semibold text-[11px] px-2 py-0.5 rounded-full">
@@ -237,7 +239,7 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
                         <div className="text-[11px] text-[#475569] truncate max-w-[180px]">{row.skuName}</div>
                       </td>
                       <td className="p-2.5 num-spec">
-                        <div className="font-semibold text-[#7C4A1D]">
+                        <div className="font-semibold text-[#1E40AF]">
                           {row.baseEval.cost.fbaTierName
                             ? row.baseEval.cost.fbaTierName
                             : `${row.baseEval.box.code} (${row.baseEval.box.lengthIn}×${row.baseEval.box.widthIn}×${row.baseEval.box.heightIn})`}
@@ -289,17 +291,29 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
                           : '$0.00/yr'}
                       </td>
                       <td className="p-2.5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => onInspectCliff(row.skuId, rec)}
-                          className="px-2.5 py-1.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] hover:bg-[#DBEAFE] font-semibold text-[11px]"
-                        >
-                          Inspect in 3D
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onInspectCliff(row.skuId, rec)}
+                            className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[32px] rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] hover:bg-[#DBEAFE] font-semibold text-[11px] transition-colors"
+                          >
+                            Inspect in 3D
+                          </button>
+                          {rec && (
+                            <button
+                              type="button"
+                              onClick={() => onApplyTrim(row.skuId, rec)}
+                              className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[32px] rounded bg-[#047857] hover:bg-[#065F46] text-white font-semibold text-[11px] transition-colors"
+                              title={`Apply -${rec.trimIn.toFixed(2)}" (${rec.axis}) to ${row.skuCode}`}
+                            >
+                              Apply Trim
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                     {isExpanded && row.allCandidates.length > 0 && (
-                      <tr className="bg-[#F7F5F0]">
+                      <tr className="bg-[#F8FAFC]">
                         <td colSpan={7} className="p-3">
                           <div className="text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-2">
                             Full Sensitivity Sweep (-0.25&quot;, -0.50&quot;, -1.00&quot;) for {row.skuCode}
@@ -310,22 +324,38 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
                               .sort((a, b) => b.estimatedAnnualSavingsUsd - a.estimatedAnnualSavingsUsd)
                               .slice(0, 6)
                               .map((cand, idx) => (
-                                <button
+                                <div
                                   key={`${cand.axis}-${cand.trimIn}-${idx}`}
-                                  type="button"
-                                  onClick={() => onInspectCliff(row.skuId, cand)}
-                                  className="text-left p-2 rounded bg-white border border-[#DDD8CE] hover:border-[#1D4ED8] transition-colors"
+                                  className="p-2.5 rounded bg-white border border-[#CBD5E1] flex flex-col justify-between gap-2"
                                 >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="num-spec font-bold text-[#0F172A]">
-                                      -{cand.trimIn.toFixed(2)}&quot; ({cand.axis})
-                                    </span>
-                                    <span className="num-spec font-bold text-[#047857]">
-                                      ${cand.estimatedAnnualSavingsUsd.toLocaleString()}/yr
-                                    </span>
+                                  <div>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="num-spec font-bold text-[#0F172A]">
+                                        -{cand.trimIn.toFixed(2)}&quot; ({cand.axis})
+                                      </span>
+                                      <span className="num-spec font-bold text-[#047857]">
+                                        ${cand.estimatedAnnualSavingsUsd.toLocaleString()}/yr
+                                      </span>
+                                    </div>
+                                    <div className="text-[11px] text-[#475569] mt-0.5 truncate">{cand.summaryLabel}</div>
                                   </div>
-                                  <div className="text-[11px] text-[#475569] mt-0.5 truncate">{cand.summaryLabel}</div>
-                                </button>
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => onInspectCliff(row.skuId, cand)}
+                                      className="flex-1 px-2 py-1.5 min-h-[36px] sm:min-h-0 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] hover:bg-[#DBEAFE] font-semibold text-[11px]"
+                                    >
+                                      Preview 3D
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onApplyTrim(row.skuId, cand)}
+                                      className="flex-1 px-2 py-1.5 min-h-[36px] sm:min-h-0 rounded bg-[#047857] hover:bg-[#065F46] text-white font-semibold text-[11px]"
+                                    >
+                                      Apply Trim
+                                    </button>
+                                  </div>
+                                </div>
                               ))}
                           </div>
                         </td>

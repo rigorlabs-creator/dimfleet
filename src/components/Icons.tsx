@@ -11,13 +11,13 @@ export const DimFleetLogo: React.FC<{ className?: string }> = ({ className = 'w-
   >
     <path
       d="M3 8V4.5C3 3.67 3.67 3 4.5 3H8M24 3H27.5C28.33 3 29 3.67 29 4.5V8M29 24V27.5C29 28.33 28.33 29 27.5 29H24M8 29H4.5C3.67 29 3 28.33 3 27.5V24"
-      stroke="#B87A40"
+      stroke="#1D4ED8"
       strokeWidth="1.75"
       strokeLinecap="round"
     />
     <path
       d="M16 6.5L25 11.5V20.5L16 25.5L7 20.5V11.5L16 6.5Z"
-      fill="#FBF5EE"
+      fill="#F8FAFC"
       stroke="#0F172A"
       strokeWidth="1.75"
       strokeLinejoin="round"
@@ -25,7 +25,7 @@ export const DimFleetLogo: React.FC<{ className?: string }> = ({ className = 'w-
     <path
       d="M16 10.5L21 13.3V18.7L16 21.5L11 18.7V13.3L16 10.5Z"
       fill="#1D4ED8"
-      fillOpacity="0.16"
+      fillOpacity="0.18"
       stroke="#1D4ED8"
       strokeWidth="1.4"
       strokeLinejoin="round"
@@ -36,7 +36,7 @@ export const DimFleetLogo: React.FC<{ className?: string }> = ({ className = 'w-
       strokeWidth="1.5"
       strokeLinejoin="round"
     />
-    <circle cx="16" cy="16.5" r="1.4" fill="#B87A40" />
+    <circle cx="16" cy="16.5" r="1.4" fill="#1D4ED8" />
   </svg>
 );
 

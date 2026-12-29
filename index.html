@@ -10,7 +10,7 @@
     <meta name="title" content="DimFleet — Multi-SKU DIM Weight &amp; Box-Fleet Optimizer" />
     <meta
       name="description"
-      content="Free browser-local DIM weight &amp; 3D box-fleet optimizer. Audit UPS/FedEx 139, USPS 166 &amp; FBA size-tier cliffs, solve 3–5 box fleets &amp; prep Shopify CSVs."
+      content="Free browser-local DIM weight calculator &amp; 3D box-fleet optimizer. Catch UPS/FedEx 139, USPS 166 &amp; FBA size-tier cliffs, solve 3–5 box fleets &amp; export Shopify DIM-weight CSVs."
     />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="theme-color" content="#0F172A" />
@@ -23,7 +23,7 @@
     <meta property="og:title" content="DimFleet — Multi-SKU DIM Weight &amp; Box-Fleet Optimizer" />
     <meta
       property="og:description"
-      content="Audit UPS/FedEx 139, USPS 166 &amp; Amazon FBA size-tier cliffs in your browser. 6-axis 3D box fitting, 3–5 box fleet solver &amp; Shopify DIM-weight CSV prep."
+      content="Audit UPS/FedEx 139, USPS 166 &amp; Amazon FBA size-tier cliffs in your browser. 6-axis 3D box fitting, 1-click trim simulation, 3–5 box fleet solver &amp; fleet-synced Shopify DIM-weight CSVs."
     />
     <meta property="og:image" content="https://dimfleet.rigorlabs.dev/og-dimfleet.png" />
     <meta property="og:image:width" content="1200" />
@@ -39,7 +39,7 @@
     <meta name="twitter:title" content="DimFleet — Multi-SKU DIM Weight &amp; Box-Fleet Optimizer" />
     <meta
       name="twitter:description"
-      content="Free browser-local DIM weight &amp; 3D box-fleet optimizer. Spot 0.25&quot;–1&quot; carrier &amp; FBA cliffs, solve 3–5 stock boxes &amp; prep Shopify CSVs."
+      content="Free browser-local DIM weight &amp; 3D box-fleet optimizer. Spot 0.25&quot;–1&quot; carrier &amp; FBA cliffs, apply 1-click trims, solve 3–5 stock boxes &amp; prep Shopify CSVs."
     />
     <meta name="twitter:image" content="https://dimfleet.rigorlabs.dev/og-dimfleet.png" />
     <meta
@@ -54,9 +54,12 @@
         "name": "DimFleet",
         "url": "https://dimfleet.rigorlabs.dev/",
         "applicationCategory": "BusinessApplication",
+        "applicationSubCategory": "E-Commerce Shipping & Packaging Optimization",
         "operatingSystem": "Web Browser (Client-Side)",
         "browserRequirements": "Requires a modern web browser with JavaScript enabled",
-        "description": "Browser-local multi-SKU dimensional (DIM) weight calculator, 6-axis 3D box-fit visualizer, packaging cliff radar, 3–5 box fleet solver, and Shopify DIM-adjusted weight CSV planner.",
+        "softwareVersion": "1.1",
+        "dateModified": "2026-12-29",
+        "description": "Browser-local multi-SKU dimensional (DIM) weight calculator, 6-axis 3D box-fit visualizer, packaging cliff radar with 1-click trim simulation, 3–5 box fleet solver, and fleet-synced Shopify DIM-adjusted weight CSV planner.",
         "creator": {
           "@type": "Organization",
           "name": "RigorLabs",
@@ -77,15 +80,15 @@
             "price": "29",
             "priceCurrency": "USD",
             "availability": "https://schema.org/PreOrder",
-            "description": "One-time purchase (not a subscription). Unlocks >5 SKU CSV import, Shopify DIM-Adjusted Weight CSV export, full Box-Fleet Spec CSV export, and unbranded Pack-Station PDF wall charts."
+            "description": "One-time purchase (not a subscription). Unlocks >5 SKU CSV import, fleet-synced Shopify DIM-Adjusted Weight CSV export, full Box-Fleet Spec CSV export, and unbranded Pack-Station PDF wall charts."
           }
         ],
         "featureList": [
           "100% browser-local multi-SKU dimensional weight calculator (editable UPS/FedEx 139 and USPS 166 presets)",
           "6-axis 3D orientation box-fit solver with padding and void-space percentage",
-          "Packaging Cliff Radar testing -0.25 in, -0.5 in, and -1.0 in dimension trims",
+          "Packaging Cliff Radar testing -0.25 in, -0.5 in, and -1.0 in dimension trims with 1-click Apply Trim and Undo",
           "Optimal 3 to 5 stock box-fleet subset solver",
-          "Shopify DIM-Adjusted Weight CSV export (Pro Pack)",
+          "Shopify Variant Grams CSV import auto-conversion and fleet-synced Shopify DIM-Adjusted Weight CSV export (Pro Pack)",
           "Printable Pack-Station wall chart PDF",
           "Read-only URL-hash audit link sharing with zero server uploads"
         ]
@@ -149,8 +152,29 @@
       }
     </script>
   </head>
-  <body class="bg-[#F7F5F0] text-[#0F172A] antialiased">
+  <body class="bg-[#F8FAFC] text-[#0F172A] antialiased">
     <div id="root"></div>
+    <noscript>
+      <div style="max-width:760px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;background:#fff;border:1px solid #cbd5e1;border-radius:12px;color:#0f172a;line-height:1.6;">
+        <h1 style="margin:0 0 8px;font-size:24px;">DimFleet — Multi-SKU DIM Weight &amp; Box-Fleet Optimizer</h1>
+        <p style="margin:0 0 12px;color:#334155;">
+          DimFleet is a 100% browser-local dimensional (DIM) weight calculator, 6-axis 3D box-fit visualizer, Packaging Cliff Radar (-0.25&quot; / -0.50&quot; / -1.00&quot; sensitivity sweeps), 3–5 stock box-fleet solver, and Shopify DIM-Adjusted Weight CSV planner.
+        </p>
+        <p style="margin:0 0 12px;color:#334155;">
+          <strong>JavaScript is required</strong> to run the interactive client-side calculations in your browser. Your SKU catalog stays 100% on your device with zero server uploads.
+        </p>
+        <ul style="margin:0 0 16px;padding-left:20px;color:#334155;">
+          <li><strong>Free Tier ($0):</strong> Unlimited single-SKU checks, up to 5 SKUs in batch mode, Cliff Radar, 3D SVG visualizer, 3–5 Box-Fleet Solver, and read-only URL-hash audit links.</li>
+          <li><strong>DimFleet Pro Pack ($29 USD One-Time, Not a Subscription):</strong> &gt;5 SKU CSV import, fleet-synced Shopify DIM-Adjusted Weight CSV export, 23-column Box-Fleet Spec CSV export, and unbranded Pack-Station PDF wall charts.</li>
+        </ul>
+        <p style="margin:0;font-size:13px;color:#475569;">
+          <a href="/terms" style="color:#1d4ed8;">Terms of Service</a> ·
+          <a href="/privacy" style="color:#1d4ed8;">Privacy Policy</a> ·
+          <a href="/licenses" style="color:#1d4ed8;">Open-Source Licenses</a> ·
+          <a href="mailto:support@rigorlabs.dev" style="color:#1d4ed8;">support@rigorlabs.dev</a>
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

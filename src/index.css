@@ -2,15 +2,15 @@
 @import "tailwindcss";
 @import "./vendor/checkout-kit.css";
 
-/* DimFleet Precision Studio / technical slate-blue theme overrides for checkout-kit (WCAG AA >= 4.5:1) */
+/* DimFleet Precision Studio — Cool Slate-Alabaster + Cobalt (85/10/5) overrides for checkout-kit (WCAG AA >= 4.5:1) */
 :root {
   --rl-ck-bg: #FFFFFF;
-  --rl-ck-surface: #F7F5F0;
+  --rl-ck-surface: #F8FAFC;
   --rl-ck-text: #0F172A;
   --rl-ck-muted: #475569;
   --rl-ck-accent: #1D4ED8;
   --rl-ck-accent-text: #FFFFFF;
-  --rl-ck-border: #DDD8CE;
+  --rl-ck-border: #CBD5E1;
   --rl-ck-danger: #B91C1C;
   --rl-ck-success: #065F46;
   --rl-ck-radius: 12px;
@@ -18,24 +18,21 @@
 }
 
 @theme {
-  --color-df-canvas: #F7F5F0;
+  --color-df-canvas: #F8FAFC;
   --color-df-surface: #FFFFFF;
-  --color-df-recessed: #F1EFEA;
-  --color-df-grid: #E6E2D8;
-  --color-df-border: #DDD8CE;
-  --color-df-border-control: #758294;
+  --color-df-recessed: #F1F5F9;
+  --color-df-grid: #E2E8F0;
+  --color-df-border: #CBD5E1;
+  --color-df-border-subtle: #E2E8F0;
+  --color-df-border-control: #94A3B8;
 
   --color-df-ink: #0F172A;
   --color-df-ink-secondary: #334155;
   --color-df-ink-muted: #475569;
   --color-df-ink-subtle: #64748B;
 
-  --color-df-kraft-50: #FBF5EE;
-  --color-df-kraft-200: #E7CFAF;
-  --color-df-kraft-500: #B87A40;
-  --color-df-kraft-700: #7C4A1D;
-
   --color-df-cobalt-50: #EFF6FF;
+  --color-df-cobalt-200: #BFDBFE;
   --color-df-cobalt-600: #1D4ED8;
   --color-df-cobalt-700: #1E40AF;
 
@@ -65,7 +62,7 @@ html,
 body {
   overflow-x: clip;
   font-family: var(--font-sans);
-  background-color: #F7F5F0;
+  background-color: #F8FAFC;
   color: #0F172A;
 }
 
@@ -75,12 +72,12 @@ body {
   border-radius: 4px;
 }
 
-/* Subtle architectural drafting grid utility */
+/* Subtle cool architectural drafting grid utility */
 .bg-drafting-grid {
-  background-color: #F7F5F0;
+  background-color: #F8FAFC;
   background-image:
-    linear-gradient(to right, rgba(221, 216, 206, 0.45) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(221, 216, 206, 0.45) 1px, transparent 1px);
+    linear-gradient(to right, rgba(203, 213, 225, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(203, 213, 225, 0.35) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
@@ -97,6 +94,45 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Waitlist copyable email fallback row inside checkout-kit */
+.rl-ck-waitlist-fallback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--rl-ck-bg);
+  border: 1px solid var(--rl-ck-border);
+  font-size: 13px;
+  color: var(--rl-ck-muted);
+}
+.rl-ck-waitlist-fallback code {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--rl-ck-text);
+}
+.rl-ck-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--rl-ck-border);
+  background: var(--rl-ck-surface);
+  color: var(--rl-ck-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rl-ck-copy-btn:hover {
+  border-color: var(--rl-ck-accent);
+  color: var(--rl-ck-accent);
 }
 
 /* Pack-Station Cheat Sheet print-only shell (hidden on screen unless inside preview) */

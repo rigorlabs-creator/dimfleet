@@ -31,6 +31,14 @@ export function encodeShareAuditHash(
   skus: SkuRecord[],
   boxes: StockBox[]
 ): { ok: true; hash: string; byteLength: number } | { ok: false; error: string; byteLength: number } {
+  if (skus.length === 0) {
+    return {
+      ok: false,
+      error: 'Add at least 1 valid SKU before generating a Share Audit Link.',
+      byteLength: 0,
+    };
+  }
+
   const customBoxes = boxes
     .filter((b) => b.isCustom)
     .map((b) => ({

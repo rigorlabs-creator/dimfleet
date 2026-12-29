@@ -293,10 +293,19 @@ export function buildShopifyRows(evals: SkuEvaluation[], includeBoxTare = true):
     }
     usedHandles.add(handle);
 
-    const actualWithOptionalTare = includeBoxTare
-      ? ev.sku.actualWeightLb + ev.box.tareWeightLb
-      : ev.sku.actualWeightLb;
-    const exportedWeightLb = Math.max(ev.cost.billableWeightLb, actualWithOptionalTare);
+    const EPS = 1e-6;
+    let exportedWeightLb: number;
+    if (includeBoxTare) {
+      exportedWeightLb = Math.max(ev.cost.billableWeightLb, ev.sku.actualWeightLb + ev.box.tareWeightLb);
+    } else if (ev.cost.carrierId === 'amazon_fba') {
+      exportedWeightLb =
+        ev.cost.fbaTierName === 'Small Standard'
+          ? ev.sku.actualWeightLb
+          : Math.max(ev.cost.dimWeightLb, ev.sku.actualWeightLb);
+    } else {
+      const actualWithoutTareRounded = Math.ceil(ev.sku.actualWeightLb - EPS);
+      exportedWeightLb = Math.max(ev.cost.dimWeightLb, actualWithoutTareRounded);
+    }
     const variantGrams = Math.max(1, Math.round(exportedWeightLb * 453.59237));
 
     return {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { sortDimsDesc } from '../engine/calculator';
 import type { AllPresets, CarrierPresetId, StockBox } from '../engine/types';
 import { IconPlus, IconTrash } from './Icons';
@@ -9,6 +9,26 @@ interface BoxLibraryPanelProps {
   presets: AllPresets;
   onChangeBoxes: (next: StockBox[]) => void;
   onResetBoxes: () => void;
+  resetNonce?: number;
+}
+
+type BoxNumericField = 'lengthIn' | 'widthIn' | 'heightIn' | 'unitCostUsd' | 'tareWeightLb';
+
+function validateBoxField(field: BoxNumericField, raw: string): { valid: boolean; value?: number; error?: string } {
+  const cleaned = raw.trim().replace(/[$,]/g, '');
+  if (cleaned === '' || !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(cleaned)) {
+    return { valid: false, error: 'Enter a valid number' };
+  }
+  const val = Number(cleaned);
+  if (!Number.isFinite(val)) return { valid: false, error: 'Enter a valid number' };
+  if (field === 'lengthIn' || field === 'widthIn' || field === 'heightIn') {
+    if (val < 0.5 || val > 120) return { valid: false, error: 'Must be between 0.5 and 120 in' };
+  } else if (field === 'unitCostUsd') {
+    if (val < 0 || val > 100) return { valid: false, error: 'Must be between $0 and $100' };
+  } else if (field === 'tareWeightLb') {
+    if (val < 0 || val > 25) return { valid: false, error: 'Must be between 0 and 25 lb' };
+  }
+  return { valid: true, value: val };
 }
 
 export const BoxLibraryPanel: React.FC<BoxLibraryPanelProps> = ({
@@ -17,6 +37,7 @@ export const BoxLibraryPanel: React.FC<BoxLibraryPanelProps> = ({
   presets,
   onChangeBoxes,
   onResetBoxes,
+  resetNonce = 0,
 }) => {
   const [newCode, setNewCode] = useState('');
   const [newL, setNewL] = useState('15');
@@ -25,6 +46,12 @@ export const BoxLibraryPanel: React.FC<BoxLibraryPanelProps> = ({
   const [newCost, setNewCost] = useState('1.15');
   const [newTare, setNewTare] = useState('0.75');
   const [formError, setFormError] = useState<string | null>(null);
+  const [rawEdits, setRawEdits] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setRawEdits({});
+    setFormError(null);
+  }, [resetNonce]);
 
   const activeCount = boxes.filter((b) => b.active).length;
   const divisor =
@@ -45,23 +72,41 @@ export const BoxLibraryPanel: React.FC<BoxLibraryPanelProps> = ({
     onChangeBoxes(boxes.map((b) => (b.code === code ? { ...b, active: !b.active } : b)));
   };
 
-  const handleFieldEdit = (
-    code: string,
-    field: 'lengthIn' | 'widthIn' | 'heightIn' | 'unitCostUsd' | 'tareWeightLb',
-    raw: string
-  ) => {
-    const val = Number(raw);
-    if (!Number.isFinite(val)) return;
-    if ((field === 'lengthIn' || field === 'widthIn' || field === 'heightIn') && (val < 0.5 || val > 120)) return;
-    if (field === 'unitCostUsd' && (val < 0 || val > 100)) return;
-    if (field === 'tareWeightLb' && (val < 0 || val > 25)) return;
+  const handleFieldEdit = (code: string, field: BoxNumericField, raw: string) => {
+    const key = `${code}:${field}`;
+    setRawEdits((prev) => ({ ...prev, [key]: raw }));
+    const parsed = validateBoxField(field, raw);
+    if (!parsed.valid || parsed.value === undefined) return;
 
     onChangeBoxes(
       boxes.map((b) => {
         if (b.code !== code) return b;
-        return { ...b, [field]: val };
+        return { ...b, [field]: parsed.value };
       })
     );
+  };
+
+  const getFieldDisplay = (box: StockBox, field: BoxNumericField): string => {
+    const key = `${box.code}:${field}`;
+    if (key in rawEdits) return rawEdits[key];
+    return String(box[field]);
+  };
+
+  const getFieldError = (box: StockBox, field: BoxNumericField): string | undefined => {
+    const key = `${box.code}:${field}`;
+    if (!(key in rawEdits)) return undefined;
+    const check = validateBoxField(field, rawEdits[key]);
+    return check.valid ? undefined : check.error;
+  };
+
+  const clearFieldRawEdit = (code: string, field: BoxNumericField) => {
+    const key = `${code}:${field}`;
+    setRawEdits((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   const handleAddCustom = (e: React.FormEvent) => {
@@ -135,7 +180,11 @@ export const BoxLibraryPanel: React.FC<BoxLibraryPanelProps> = ({
           </h3>
           <button
             type="button"
-            onClick={onResetBoxes}
+            onClick={() => {
+              setRawEdits({});
+              setFormError(null);
+              onResetBoxes();
+            }}
             className="text-xs font-medium text-[#475569] hover:text-[#0F172A] px-2.5 py-1 rounded border border-[#DDD8CE] bg-white"
           >
             Reset to Default 25 Boxes
@@ -264,52 +313,53 @@ export const BoxLibraryPanel: React.FC<BoxLibraryPanelProps> = ({
                       <span className="ml-1 text-[10px] px-1 py-0.5 rounded bg-[#EFF6FF] text-[#1E40AF]">Custom</span>
                     )}
                   </td>
-                  <td className="p-1.5 text-right">
-                    <input
-                      type="number"
-                      step="0.25"
-                      value={box.lengthIn}
-                      onChange={(e) => handleFieldEdit(box.code, 'lengthIn', e.target.value)}
-                      className="w-14 h-7 px-1 text-right rounded border border-transparent hover:border-[#758294] focus:border-[#1D4ED8] num-spec"
-                    />
-                  </td>
-                  <td className="p-1.5 text-right">
-                    <input
-                      type="number"
-                      step="0.25"
-                      value={box.widthIn}
-                      onChange={(e) => handleFieldEdit(box.code, 'widthIn', e.target.value)}
-                      className="w-14 h-7 px-1 text-right rounded border border-transparent hover:border-[#758294] focus:border-[#1D4ED8] num-spec"
-                    />
-                  </td>
-                  <td className="p-1.5 text-right">
-                    <input
-                      type="number"
-                      step="0.25"
-                      value={box.heightIn}
-                      onChange={(e) => handleFieldEdit(box.code, 'heightIn', e.target.value)}
-                      className="w-14 h-7 px-1 text-right rounded border border-transparent hover:border-[#758294] focus:border-[#1D4ED8] num-spec"
-                    />
-                  </td>
+                  {(['lengthIn', 'widthIn', 'heightIn'] as const).map((field) => {
+                    const err = getFieldError(box, field);
+                    const label = field === 'lengthIn' ? 'Length' : field === 'widthIn' ? 'Width' : 'Height';
+                    return (
+                      <td key={field} className="p-1.5 text-right">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={`${label} for ${box.code}`}
+                          aria-invalid={Boolean(err)}
+                          title={err}
+                          value={getFieldDisplay(box, field)}
+                          onChange={(e) => handleFieldEdit(box.code, field, e.target.value)}
+                          onBlur={() => clearFieldRawEdit(box.code, field)}
+                          className={`w-14 h-7 px-1 text-right rounded border num-spec ${
+                            err
+                              ? 'border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]'
+                              : 'border-transparent hover:border-[#758294] focus:border-[#1D4ED8]'
+                          }`}
+                        />
+                      </td>
+                    );
+                  })}
                   <td className="p-2 text-right num-spec text-[#334155]">{vol.toLocaleString()}</td>
-                  <td className="p-1.5 text-right">
-                    <input
-                      type="number"
-                      step="0.05"
-                      value={box.unitCostUsd}
-                      onChange={(e) => handleFieldEdit(box.code, 'unitCostUsd', e.target.value)}
-                      className="w-16 h-7 px-1 text-right rounded border border-transparent hover:border-[#758294] focus:border-[#1D4ED8] num-spec"
-                    />
-                  </td>
-                  <td className="p-1.5 text-right">
-                    <input
-                      type="number"
-                      step="0.05"
-                      value={box.tareWeightLb}
-                      onChange={(e) => handleFieldEdit(box.code, 'tareWeightLb', e.target.value)}
-                      className="w-16 h-7 px-1 text-right rounded border border-transparent hover:border-[#758294] focus:border-[#1D4ED8] num-spec"
-                    />
-                  </td>
+                  {(['unitCostUsd', 'tareWeightLb'] as const).map((field) => {
+                    const err = getFieldError(box, field);
+                    const label = field === 'unitCostUsd' ? 'Unit Cost' : 'Tare Weight';
+                    return (
+                      <td key={field} className="p-1.5 text-right">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={`${label} for ${box.code}`}
+                          aria-invalid={Boolean(err)}
+                          title={err}
+                          value={getFieldDisplay(box, field)}
+                          onChange={(e) => handleFieldEdit(box.code, field, e.target.value)}
+                          onBlur={() => clearFieldRawEdit(box.code, field)}
+                          className={`w-16 h-7 px-1 text-right rounded border num-spec ${
+                            err
+                              ? 'border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]'
+                              : 'border-transparent hover:border-[#758294] focus:border-[#1D4ED8]'
+                          }`}
+                        />
+                      </td>
+                    );
+                  })}
                   <td className="p-2 text-right num-spec font-semibold text-[#0F172A]">{dimLb} lb</td>
                   <td className="p-2 whitespace-nowrap">
                     {isAhs ? (

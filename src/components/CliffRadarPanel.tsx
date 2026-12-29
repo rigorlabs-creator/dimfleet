@@ -95,7 +95,7 @@ export const CliffRadarPanel: React.FC<CliffRadarPanelProps> = ({
         </div>
 
         {/* Effort Toggle */}
-        <div className="inline-flex rounded-md border border-[#DDD8CE] bg-[#F7F5F0] p-0.5 text-xs">
+        <div className="inline-flex flex-wrap rounded-md border border-[#DDD8CE] bg-[#F7F5F0] p-0.5 text-xs">
           <button
             type="button"
             onClick={() => setEffortMode('single_axis')}

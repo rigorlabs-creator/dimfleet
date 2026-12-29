@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FREE_BATCH_SKU_LIMIT } from '../engine/constants';
 import type { AllPresets, CarrierPresetId, FleetSolverResult, SkuCliffResult, SkuEvaluation } from '../engine/types';
 import { IconClose, IconPrinter } from './Icons';
@@ -150,6 +150,15 @@ export const PackStationSheet: React.FC<PackStationSheetProps> = ({
   onClosePreview,
   onOpenProModal,
 }) => {
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClosePreview();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewOpen, onClosePreview]);
+
   return (
     <>
       {/* Hidden on screen, rendered cleanly by @media print */}

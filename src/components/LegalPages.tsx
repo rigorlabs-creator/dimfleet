@@ -363,7 +363,11 @@ export const LegalPages: React.FC<LegalPageProps> = ({ route, onBack, onRequestC
               3. Zero Advertising Cookies, Trackers, or External Font Calls
             </h2>
             <p>
-              We do not set advertising cookies, do not run third-party behavioral tracking scripts or ad pixels, and do not load third-party external web fonts. Static hosting is delivered over HTTPS via Cloudflare Pages, which processes standard network connection metadata required to serve static files reliably.
+              We do not set advertising cookies, do not run third-party behavioral tracking scripts or ad pixels, and do not load third-party external web fonts. Static hosting is delivered over HTTPS via Cloudflare Pages, which processes standard network connection metadata required to serve static files reliably. Cloudflare Pages on{' '}
+              <code className="font-mono text-xs bg-[#F1EFEA] px-1 py-0.5 rounded">rigorlabs.dev</code> also serves cookie-free{' '}
+              <strong>Cloudflare Web Analytics</strong> (
+              <code className="font-mono text-xs bg-[#F1EFEA] px-1 py-0.5 rounded">static.cloudflareinsights.com/beacon.min.js</code>
+              ) for aggregate pageview and Core Web Vitals telemetry without cookies or cross-site tracking.
             </p>
           </section>
 

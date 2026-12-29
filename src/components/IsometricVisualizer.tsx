@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { evaluateSku, round2 } from '../engine/calculator';
 import type { AllPresets, CarrierPresetId, CliffCandidate, SkuCliffResult, SkuEvaluation, StockBox } from '../engine/types';
 import { IconAlertTriangle, IconPlus } from './Icons';
 
 interface IsometricVisualizerProps {
+  idPrefix: 'mobile' | 'desktop';
   evaluation: SkuEvaluation | null;
   cliffResult: SkuCliffResult | null;
   boxes: StockBox[];
@@ -36,6 +37,7 @@ function pts(coords: Array<[number, number]>): string {
 }
 
 export const IsometricVisualizer: React.FC<IsometricVisualizerProps> = ({
+  idPrefix,
   evaluation,
   cliffResult,
   boxes,
@@ -46,8 +48,18 @@ export const IsometricVisualizer: React.FC<IsometricVisualizerProps> = ({
   onSelectPreviewCliff,
   onAddFittedCustomBox,
 }) => {
+  const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const uid = `${idPrefix}-${reactId}`;
+  const titleId = `${uid}-iso-viz-title`;
+  const descId = `${uid}-iso-viz-desc`;
+  const dotGridId = `${uid}-iso-dot-grid`;
+
   const [quickTrim, setQuickTrim] = useState<0 | 0.25 | 0.5 | 1.0>(0);
   const [mobileExpanded, setMobileExpanded] = useState(true);
+
+  useEffect(() => {
+    setQuickTrim(0);
+  }, [evaluation?.sku.id]);
 
   const activeEval = useMemo(() => {
     if (!evaluation) return null;
@@ -267,25 +279,25 @@ export const IsometricVisualizer: React.FC<IsometricVisualizerProps> = ({
               viewBox="0 0 380 272"
               className="w-full h-auto block"
               role="img"
-              aria-labelledby="iso-viz-title iso-viz-desc"
+              aria-labelledby={`${titleId} ${descId}`}
             >
-              <title id="iso-viz-title">
+              <title id={titleId}>
                 Isometric box fit for {activeEval.sku.sku} in {activeEval.box.code} ({bL} by {bW} by {bH} inch box)
               </title>
-              <desc id="iso-viz-desc">
+              <desc id={descId}>
                 Orientation {activeEval.fit.rotationLabel}. Wasted air volume {activeEval.fit.airVoidPct.toFixed(1)} percent.
                 Gross weight {actualGross} pounds versus {billableWt} pounds simulated billable weight.
               </desc>
 
               <defs>
-                <pattern id="iso-dot-grid" width="16" height="16" patternUnits="userSpaceOnUse">
+                <pattern id={dotGridId} width="16" height="16" patternUnits="userSpaceOnUse">
                   <circle cx="2" cy="2" r="0.8" fill="#CBC4B7" />
                 </pattern>
               </defs>
 
               {/* Drafting backdrop + registration crosshairs */}
               <rect width="380" height="272" fill="#F7F5F0" />
-              <rect width="380" height="272" fill="url(#iso-dot-grid)" />
+              <rect width="380" height="272" fill={`url(#${dotGridId})`} />
               <path d="M10 18H18M14 14V22M362 18H370M366 14V22" stroke="#B87A40" strokeWidth="1" strokeOpacity="0.6" />
 
               {/* Top-left orientation & mode pill */}

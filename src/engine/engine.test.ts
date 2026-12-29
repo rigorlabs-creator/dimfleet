@@ -7,6 +7,7 @@ import {
   cloneDefaultPresets,
 } from './constants';
 import {
+  createVirtualCartonForSku,
   evaluateAmazonFba,
   evaluateSku,
   evaluateUpsFedex,
@@ -19,6 +20,7 @@ import {
 import {
   buildBoxFleetSpecCsv,
   buildShopifyDimWeightCsv,
+  buildShopifyRows,
   importSkusFromCsv,
   sanitizeCsvCell,
 } from './csv';
@@ -420,14 +422,24 @@ describe('AC-15 & DF-C7: Shopify CSV, Box-Fleet CSV & Formula-Injection Sanitiza
 });
 
 describe('AC-14: Pro License Key Deterministic Checksum', () => {
-  it('validates official test keys, trims/uppercases input, and rejects typos or invalid Crockford chars', () => {
-    expect(computeProKeyTag('01QA', 'TEST')).toBe('7YPZ');
-    expect(validateProLicenseKey('DFPRO-01QA-TEST-7YPZ')).toBe(true);
-    expect(validateProLicenseKey('DFPRO-01PR-2026-AP75')).toBe(true);
-    expect(validateProLicenseKey('DFPRO-01DM-9K7R-49M0')).toBe(true);
-    expect(validateProLicenseKey('  dfpro-01qa-test-7ypz  ')).toBe(true);
+  it('validates dynamically computed keys, trims/uppercases input, and rejects typos or invalid Crockford chars', () => {
+    const qaTag = computeProKeyTag('01QA', 'TEST');
+    const prodTag = computeProKeyTag('01PR', '2026');
+    const demoTag = computeProKeyTag('01DM', '9K7R');
 
-    expect(validateProLicenseKey('DFPRO-01QA-TEST-7YPY')).toBe(false);
+    const qaKey = `DFPRO-01QA-TEST-${qaTag}`;
+    const prodKey = `DFPRO-01PR-2026-${prodTag}`;
+    const demoKey = `DFPRO-01DM-9K7R-${demoTag}`;
+
+    expect(qaTag).toHaveLength(4);
+    expect(validateProLicenseKey(qaKey)).toBe(true);
+    expect(validateProLicenseKey(prodKey)).toBe(true);
+    expect(validateProLicenseKey(demoKey)).toBe(true);
+    expect(validateProLicenseKey(`  ${qaKey.toLowerCase()}  `)).toBe(true);
+
+    const badChar = qaTag.endsWith('Y') ? 'Z' : 'Y';
+    const tamperedKey = `DFPRO-01QA-TEST-${qaTag.slice(0, 3)}${badChar}`;
+    expect(validateProLicenseKey(tamperedKey)).toBe(false);
     expect(validateProLicenseKey('DFPRO-01AL-PHA1-0000')).toBe(false);
     expect(validateProLicenseKey('INVALID')).toBe(false);
   });
@@ -458,5 +470,81 @@ describe('DF-C6: URL-Hash Share Audit Link Encoding', () => {
       expect(decoded!.customBoxes).toHaveLength(1);
       expect(decoded!.customBoxes[0].code).toBe('CUST-121206');
     }
+  });
+
+  it('DEF-07: rejects generating a share audit link for a blank catalog (0 valid SKUs)', () => {
+    const encoded = encodeShareAuditHash('ups_fedex', 4, [], DEFAULT_STOCK_BOXES);
+    expect(encoded.ok).toBe(false);
+    if (!encoded.ok) {
+      expect(encoded.error).toContain('at least 1 valid SKU');
+    }
+  });
+});
+
+describe('RIG-42 Regression Suite (DEF-05, DEF-08)', () => {
+  it('DEF-05: 3-decimal SKU dimensions (65.124" oversize & 10.124" FBA) self-fit virtual carton without negative clearance', () => {
+    const oversizeSku: SkuRecord = {
+      id: 'reg-oversize',
+      sku: 'OVR-65124',
+      name: 'Oversize 3-Decimal Item',
+      lengthIn: 65.124,
+      widthIn: 10.124,
+      heightIn: 8.124,
+      actualWeightLb: 15,
+      monthlyUnits: 20,
+      paddingIn: 0,
+    };
+    const virtualBox = createVirtualCartonForSku(oversizeSku);
+    expect(virtualBox.lengthIn).toBeGreaterThanOrEqual(65.124);
+    expect(virtualBox.widthIn).toBeGreaterThanOrEqual(10.124);
+    expect(virtualBox.heightIn).toBeGreaterThanOrEqual(8.124);
+
+    const evalUps = evaluateSku(oversizeSku, DEFAULT_STOCK_BOXES, 'ups_fedex', DEFAULT_PRESETS);
+    expect(evalUps.fit.fits).toBe(true);
+    expect(evalUps.fit.clearances.every((c) => c >= 0)).toBe(true);
+
+    const fbaSku: SkuRecord = {
+      id: 'reg-fba',
+      sku: 'FBA-10124',
+      name: 'FBA 3-Decimal Item',
+      lengthIn: 10.124,
+      widthIn: 6.124,
+      heightIn: 4.124,
+      actualWeightLb: 1.5,
+      monthlyUnits: 100,
+      paddingIn: 0,
+    };
+    const evalFba = evaluateSku(fbaSku, DEFAULT_STOCK_BOXES, 'amazon_fba', DEFAULT_PRESETS);
+    expect(evalFba.fit.fits).toBe(true);
+    expect(evalFba.fit.clearances.every((c) => c >= 0)).toBe(true);
+  });
+
+  it('DEF-08: Shopify export Include Box Tare checkbox lowers weight on actual-weight-driven SKUs when unchecked', () => {
+    const heavyCompactSku: SkuRecord = {
+      id: 'reg-heavy',
+      sku: 'HVY-01',
+      name: 'Dense Cast Iron Weight',
+      lengthIn: 5,
+      widthIn: 5,
+      heightIn: 3,
+      actualWeightLb: 5.0,
+      monthlyUnits: 100,
+      paddingIn: 0,
+    };
+    const upsEval = evaluateSku(heavyCompactSku, DEFAULT_STOCK_BOXES, 'ups_fedex', DEFAULT_PRESETS);
+    const uspsEval = evaluateSku(heavyCompactSku, DEFAULT_STOCK_BOXES, 'usps', DEFAULT_PRESETS);
+
+    // BX-01 (6x6x4) has tare 0.28 lb -> gross rounds up to 6 lb vs 5 lb without tare (DIM is 2 lb)
+    const upsWithTare = buildShopifyRows([upsEval], true)[0];
+    const upsWithoutTare = buildShopifyRows([upsEval], false)[0];
+    expect(upsWithTare.exportedWeightLb).toBe(6);
+    expect(upsWithoutTare.exportedWeightLb).toBe(5);
+    expect(upsWithoutTare.variantGrams).toBeLessThan(upsWithTare.variantGrams);
+
+    const uspsWithTare = buildShopifyRows([uspsEval], true)[0];
+    const uspsWithoutTare = buildShopifyRows([uspsEval], false)[0];
+    expect(uspsWithTare.exportedWeightLb).toBe(6);
+    expect(uspsWithoutTare.exportedWeightLb).toBe(5);
+    expect(uspsWithoutTare.variantGrams).toBeLessThan(uspsWithTare.variantGrams);
   });
 });

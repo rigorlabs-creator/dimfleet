@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { COMPLIANCE_COPY } from '../engine/constants';
 import type { AllPresets, CarrierPresetId } from '../engine/types';
 import { IconAlertTriangle, IconChevronDown } from './Icons';
@@ -9,6 +9,7 @@ interface PresetsPanelProps {
   onChangeCarrier: (id: CarrierPresetId) => void;
   onChangePresets: (next: AllPresets) => void;
   onResetPresets: () => void;
+  resetNonce?: number;
 }
 
 const CARRIER_TABS: Array<{ id: CarrierPresetId; label: string; shortDesc: string }> = [
@@ -23,8 +24,14 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
   onChangeCarrier,
   onChangePresets,
   onResetPresets,
+  resetNonce = 0,
 }) => {
   const [expanded, setExpanded] = useState(false);
+  const [rawEdits, setRawEdits] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setRawEdits({});
+  }, [resetNonce, carrierId]);
 
   const updateUps = (patch: Partial<AllPresets['ups_fedex']>) => {
     onChangePresets({ ...presets, ups_fedex: { ...presets.ups_fedex, ...patch } });
@@ -47,9 +54,60 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
     updateFba({ tiers: nextTiers });
   };
 
-  const num = (v: string, fallback: number) => {
-    const parsed = Number(v);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  const parseBufferedNumber = (raw: string, min: number): { valid: boolean; value?: number; error?: string } => {
+    const cleaned = raw.trim().replace(/[$,]/g, '');
+    if (cleaned === '' || !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(cleaned)) {
+      return { valid: false, error: 'Enter a valid number' };
+    }
+    const parsed = Number(cleaned);
+    if (!Number.isFinite(parsed) || parsed < min) {
+      return { valid: false, error: `Must be ≥ ${min}` };
+    }
+    return { valid: true, value: parsed };
+  };
+
+  const clearRawKey = (key: string) => {
+    setRawEdits((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const renderNumInput = (opts: {
+    fieldKey: string;
+    value: number;
+    min?: number;
+    inputMode?: 'decimal' | 'numeric';
+    onCommit: (val: number) => void;
+    className: string;
+  }) => {
+    const min = opts.min ?? 0;
+    const isEditing = opts.fieldKey in rawEdits;
+    const displayValue = isEditing ? rawEdits[opts.fieldKey] : String(opts.value);
+    const check = isEditing ? parseBufferedNumber(displayValue, min) : { valid: true };
+    const err = check.valid ? undefined : check.error;
+
+    return (
+      <input
+        type="text"
+        inputMode={opts.inputMode ?? 'decimal'}
+        aria-invalid={Boolean(err)}
+        title={err}
+        value={displayValue}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setRawEdits((prev) => ({ ...prev, [opts.fieldKey]: raw }));
+          const parsed = parseBufferedNumber(raw, min);
+          if (parsed.valid && parsed.value !== undefined) {
+            opts.onCommit(parsed.value);
+          }
+        }}
+        onBlur={() => clearRawKey(opts.fieldKey)}
+        className={`${opts.className} ${err ? 'border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]' : 'border-[#758294]'}`}
+      />
+    );
   };
 
   return (
@@ -71,7 +129,10 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onResetPresets}
+              onClick={() => {
+                setRawEdits({});
+                onResetPresets();
+              }}
               className="text-xs font-medium text-[#475569] hover:text-[#0F172A] px-2.5 py-1.5 rounded border border-[#DDD8CE] bg-white"
             >
               Reset Preset to Benchmarks
@@ -140,20 +201,23 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
                   <label className="block text-xs font-semibold text-[#334155] mb-1">
                     DIM Divisor (Editable)
                   </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    value={presets.ups_fedex.dimDivisor}
-                    onChange={(e) => updateUps({ dimDivisor: Math.max(1, num(e.target.value, 139)) })}
-                    className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec text-base sm:text-[13px]"
-                  />
+                  {renderNumInput({
+                    fieldKey: 'ups:dimDivisor',
+                    value: presets.ups_fedex.dimDivisor,
+                    min: 1,
+                    inputMode: 'numeric',
+                    onCommit: (v) => updateUps({ dimDivisor: v }),
+                    className: 'w-full h-9 px-2.5 rounded border num-spec text-base sm:text-[13px]',
+                  })}
                   <div className="mt-1 flex gap-1">
                     {[139, 166, 194, 225].map((d) => (
                       <button
                         key={d}
                         type="button"
-                        onClick={() => updateUps({ dimDivisor: d })}
+                        onClick={() => {
+                          clearRawKey('ups:dimDivisor');
+                          updateUps({ dimDivisor: d });
+                        }}
                         className={`px-1.5 py-0.5 text-[10px] font-mono rounded border ${
                           presets.ups_fedex.dimDivisor === d
                             ? 'bg-[#0F172A] text-white border-[#0F172A]'
@@ -167,25 +231,23 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#334155] mb-1">Base Fee ($/pkg)</label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.05"
-                    value={presets.ups_fedex.baseFeeUsd}
-                    onChange={(e) => updateUps({ baseFeeUsd: num(e.target.value, 5.5) })}
-                    className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec text-base sm:text-[13px]"
-                  />
+                  {renderNumInput({
+                    fieldKey: 'ups:baseFeeUsd',
+                    value: presets.ups_fedex.baseFeeUsd,
+                    min: 0,
+                    onCommit: (v) => updateUps({ baseFeeUsd: v }),
+                    className: 'w-full h-9 px-2.5 rounded border num-spec text-base sm:text-[13px]',
+                  })}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#334155] mb-1">Est. Rate ($/billable lb)</label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.05"
-                    value={presets.ups_fedex.ratePerLbUsd}
-                    onChange={(e) => updateUps({ ratePerLbUsd: num(e.target.value, 0.65) })}
-                    className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec text-base sm:text-[13px]"
-                  />
+                  {renderNumInput({
+                    fieldKey: 'ups:ratePerLbUsd',
+                    value: presets.ups_fedex.ratePerLbUsd,
+                    min: 0,
+                    onCommit: (v) => updateUps({ ratePerLbUsd: v }),
+                    className: 'w-full h-9 px-2.5 rounded border num-spec text-base sm:text-[13px]',
+                  })}
                 </div>
                 <div className="flex items-center pt-4">
                   <label className="inline-flex items-center gap-2 text-xs font-medium text-[#334155] cursor-pointer">
@@ -208,63 +270,65 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                     <label>
                       <span className="text-[#475569] block mb-0.5">Longest (&gt;in)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={presets.ups_fedex.ahsMaxLongestIn}
-                        onChange={(e) => updateUps({ ahsMaxLongestIn: num(e.target.value, 48) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:ahsMaxLongestIn',
+                        value: presets.ups_fedex.ahsMaxLongestIn,
+                        min: 0,
+                        onCommit: (v) => updateUps({ ahsMaxLongestIn: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">2nd Side (&gt;in)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={presets.ups_fedex.ahsMaxSecondIn}
-                        onChange={(e) => updateUps({ ahsMaxSecondIn: num(e.target.value, 30) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:ahsMaxSecondIn',
+                        value: presets.ups_fedex.ahsMaxSecondIn,
+                        min: 0,
+                        onCommit: (v) => updateUps({ ahsMaxSecondIn: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">L+Girth (&gt;in)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={presets.ups_fedex.ahsMaxLengthPlusGirthIn}
-                        onChange={(e) => updateUps({ ahsMaxLengthPlusGirthIn: num(e.target.value, 105) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:ahsMaxLengthPlusGirthIn',
+                        value: presets.ups_fedex.ahsMaxLengthPlusGirthIn,
+                        min: 0,
+                        onCommit: (v) => updateUps({ ahsMaxLengthPlusGirthIn: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">Volume (&gt;in³)</span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={presets.ups_fedex.ahsMaxCubicVolIn3}
-                        onChange={(e) => updateUps({ ahsMaxCubicVolIn3: num(e.target.value, 10368) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:ahsMaxCubicVolIn3',
+                        value: presets.ups_fedex.ahsMaxCubicVolIn3,
+                        min: 0,
+                        inputMode: 'numeric',
+                        onCommit: (v) => updateUps({ ahsMaxCubicVolIn3: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">AHS Fee ($)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={presets.ups_fedex.ahsSurchargeUsd}
-                        onChange={(e) => updateUps({ ahsSurchargeUsd: num(e.target.value, 24) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:ahsSurchargeUsd',
+                        value: presets.ups_fedex.ahsSurchargeUsd,
+                        min: 0,
+                        onCommit: (v) => updateUps({ ahsSurchargeUsd: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">Min Billable (lb)</span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={presets.ups_fedex.ahsMinBillableLb}
-                        onChange={(e) => updateUps({ ahsMinBillableLb: num(e.target.value, 40) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:ahsMinBillableLb',
+                        value: presets.ups_fedex.ahsMinBillableLb,
+                        min: 0,
+                        inputMode: 'numeric',
+                        onCommit: (v) => updateUps({ ahsMinBillableLb: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                   </div>
                 </div>
@@ -276,53 +340,55 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                     <label>
                       <span className="text-[#475569] block mb-0.5">Longest (&gt;in)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={presets.ups_fedex.oversizeMaxLongestIn}
-                        onChange={(e) => updateUps({ oversizeMaxLongestIn: num(e.target.value, 96) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:oversizeMaxLongestIn',
+                        value: presets.ups_fedex.oversizeMaxLongestIn,
+                        min: 0,
+                        onCommit: (v) => updateUps({ oversizeMaxLongestIn: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">L+Girth (&gt;in)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={presets.ups_fedex.oversizeMaxLengthPlusGirthIn}
-                        onChange={(e) => updateUps({ oversizeMaxLengthPlusGirthIn: num(e.target.value, 130) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:oversizeMaxLengthPlusGirthIn',
+                        value: presets.ups_fedex.oversizeMaxLengthPlusGirthIn,
+                        min: 0,
+                        onCommit: (v) => updateUps({ oversizeMaxLengthPlusGirthIn: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">Volume (&gt;in³)</span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={presets.ups_fedex.oversizeMaxCubicVolIn3}
-                        onChange={(e) => updateUps({ oversizeMaxCubicVolIn3: num(e.target.value, 17280) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:oversizeMaxCubicVolIn3',
+                        value: presets.ups_fedex.oversizeMaxCubicVolIn3,
+                        min: 0,
+                        inputMode: 'numeric',
+                        onCommit: (v) => updateUps({ oversizeMaxCubicVolIn3: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">Oversize Fee ($)</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={presets.ups_fedex.oversizeSurchargeUsd}
-                        onChange={(e) => updateUps({ oversizeSurchargeUsd: num(e.target.value, 160) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:oversizeSurchargeUsd',
+                        value: presets.ups_fedex.oversizeSurchargeUsd,
+                        min: 0,
+                        onCommit: (v) => updateUps({ oversizeSurchargeUsd: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                     <label>
                       <span className="text-[#475569] block mb-0.5">Min Billable (lb)</span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={presets.ups_fedex.oversizeMinBillableLb}
-                        onChange={(e) => updateUps({ oversizeMinBillableLb: num(e.target.value, 90) })}
-                        className="w-full h-8 px-2 rounded border border-[#758294] bg-white num-spec"
-                      />
+                      {renderNumInput({
+                        fieldKey: 'ups:oversizeMinBillableLb',
+                        value: presets.ups_fedex.oversizeMinBillableLb,
+                        min: 0,
+                        inputMode: 'numeric',
+                        onCommit: (v) => updateUps({ oversizeMinBillableLb: v }),
+                        className: 'w-full h-8 px-2 rounded border bg-white num-spec',
+                      })}
                     </label>
                   </div>
                 </div>
@@ -334,75 +400,75 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <label>
                 <span className="font-semibold text-[#334155] block mb-1">USPS DIM Divisor</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={presets.usps.dimDivisor}
-                  onChange={(e) => updateUsps({ dimDivisor: Math.max(1, num(e.target.value, 166)) })}
-                  className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec"
-                />
+                {renderNumInput({
+                  fieldKey: 'usps:dimDivisor',
+                  value: presets.usps.dimDivisor,
+                  min: 1,
+                  inputMode: 'numeric',
+                  onCommit: (v) => updateUsps({ dimDivisor: v }),
+                  className: 'w-full h-9 px-2.5 rounded border num-spec',
+                })}
               </label>
               <label>
                 <span className="font-semibold text-[#334155] block mb-1">DIM Trigger Vol (in³)</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={presets.usps.dimMinVolumeIn3}
-                  onChange={(e) => updateUsps({ dimMinVolumeIn3: num(e.target.value, 1728) })}
-                  className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec"
-                />
+                {renderNumInput({
+                  fieldKey: 'usps:dimMinVolumeIn3',
+                  value: presets.usps.dimMinVolumeIn3,
+                  min: 0,
+                  inputMode: 'numeric',
+                  onCommit: (v) => updateUsps({ dimMinVolumeIn3: v }),
+                  className: 'w-full h-9 px-2.5 rounded border num-spec',
+                })}
               </label>
               <label>
                 <span className="font-semibold text-[#334155] block mb-1">Base Fee ($/pkg)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="0.05"
-                  value={presets.usps.baseFeeUsd}
-                  onChange={(e) => updateUsps({ baseFeeUsd: num(e.target.value, 4.85) })}
-                  className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec"
-                />
+                {renderNumInput({
+                  fieldKey: 'usps:baseFeeUsd',
+                  value: presets.usps.baseFeeUsd,
+                  min: 0,
+                  onCommit: (v) => updateUsps({ baseFeeUsd: v }),
+                  className: 'w-full h-9 px-2.5 rounded border num-spec',
+                })}
               </label>
               <label>
                 <span className="font-semibold text-[#334155] block mb-1">Rate ($/billable lb)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="0.05"
-                  value={presets.usps.ratePerLbUsd}
-                  onChange={(e) => updateUsps({ ratePerLbUsd: num(e.target.value, 0.55) })}
-                  className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec"
-                />
+                {renderNumInput({
+                  fieldKey: 'usps:ratePerLbUsd',
+                  value: presets.usps.ratePerLbUsd,
+                  min: 0,
+                  onCommit: (v) => updateUsps({ ratePerLbUsd: v }),
+                  className: 'w-full h-9 px-2.5 rounded border num-spec',
+                })}
               </label>
               <label>
                 <span className="font-semibold text-[#334155] block mb-1">&gt;{presets.usps.nonstandardLen1In}&quot; Fee ($)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={presets.usps.nonstandardLen1FeeUsd}
-                  onChange={(e) => updateUsps({ nonstandardLen1FeeUsd: num(e.target.value, 4) })}
-                  className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec"
-                />
+                {renderNumInput({
+                  fieldKey: 'usps:nonstandardLen1FeeUsd',
+                  value: presets.usps.nonstandardLen1FeeUsd,
+                  min: 0,
+                  onCommit: (v) => updateUsps({ nonstandardLen1FeeUsd: v }),
+                  className: 'w-full h-9 px-2.5 rounded border num-spec',
+                })}
               </label>
               <label>
                 <span className="font-semibold text-[#334155] block mb-1">&gt;{presets.usps.nonstandardLen2In}&quot; Fee ($)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={presets.usps.nonstandardLen2FeeUsd}
-                  onChange={(e) => updateUsps({ nonstandardLen2FeeUsd: num(e.target.value, 7) })}
-                  className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec"
-                />
+                {renderNumInput({
+                  fieldKey: 'usps:nonstandardLen2FeeUsd',
+                  value: presets.usps.nonstandardLen2FeeUsd,
+                  min: 0,
+                  onCommit: (v) => updateUsps({ nonstandardLen2FeeUsd: v }),
+                  className: 'w-full h-9 px-2.5 rounded border num-spec',
+                })}
               </label>
               <label>
                 <span className="font-semibold text-[#334155] block mb-1">&gt;2 cu ft ({presets.usps.nonstandardVolIn3}) Fee ($)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={presets.usps.nonstandardVolFeeUsd}
-                  onChange={(e) => updateUsps({ nonstandardVolFeeUsd: num(e.target.value, 15) })}
-                  className="w-full h-9 px-2.5 rounded border border-[#758294] num-spec"
-                />
+                {renderNumInput({
+                  fieldKey: 'usps:nonstandardVolFeeUsd',
+                  value: presets.usps.nonstandardVolFeeUsd,
+                  min: 0,
+                  onCommit: (v) => updateUsps({ nonstandardVolFeeUsd: v }),
+                  className: 'w-full h-9 px-2.5 rounded border num-spec',
+                })}
               </label>
               <div className="flex items-center pt-5">
                 <label className="inline-flex items-center gap-2 font-medium text-[#334155] cursor-pointer">
@@ -423,13 +489,14 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
               <div className="flex flex-wrap items-center gap-4 text-xs">
                 <label className="flex items-center gap-2">
                   <span className="font-semibold text-[#334155]">FBA DIM Divisor:</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={presets.amazon_fba.fbaDimDivisor}
-                    onChange={(e) => updateFba({ fbaDimDivisor: Math.max(1, num(e.target.value, 139)) })}
-                    className="w-20 h-8 px-2 rounded border border-[#758294] num-spec"
-                  />
+                  {renderNumInput({
+                    fieldKey: 'fba:dimDivisor',
+                    value: presets.amazon_fba.fbaDimDivisor,
+                    min: 1,
+                    inputMode: 'numeric',
+                    onCommit: (v) => updateFba({ fbaDimDivisor: v }),
+                    className: 'w-20 h-8 px-2 rounded border num-spec',
+                  })}
                 </label>
                 <label className="inline-flex items-center gap-2 font-medium text-[#334155] cursor-pointer">
                   <input
@@ -470,75 +537,73 @@ export const PresetsPanel: React.FC<PresetsPanelProps> = ({
                         <td className="p-2 font-semibold text-[#0F172A]">{tier.name}</td>
                         <td className="p-2 text-right num-spec">
                           {tier.maxLongestIn !== null ? (
-                            <input
-                              type="number"
-                              step="0.25"
-                              value={tier.maxLongestIn}
-                              onChange={(e) => updateFbaTier(idx, 'maxLongestIn', num(e.target.value, tier.maxLongestIn!))}
-                              className="w-16 h-7 px-1.5 text-right rounded border border-[#758294]"
-                            />
+                            renderNumInput({
+                              fieldKey: `fba:${tier.id}:maxLongestIn`,
+                              value: tier.maxLongestIn,
+                              min: 0,
+                              onCommit: (v) => updateFbaTier(idx, 'maxLongestIn', v),
+                              className: 'w-16 h-7 px-1.5 text-right rounded border',
+                            })
                           ) : (
                             'Fallback'
                           )}
                         </td>
                         <td className="p-2 text-right num-spec">
                           {tier.maxMedianIn !== null ? (
-                            <input
-                              type="number"
-                              step="0.25"
-                              value={tier.maxMedianIn}
-                              onChange={(e) => updateFbaTier(idx, 'maxMedianIn', num(e.target.value, tier.maxMedianIn!))}
-                              className="w-16 h-7 px-1.5 text-right rounded border border-[#758294]"
-                            />
+                            renderNumInput({
+                              fieldKey: `fba:${tier.id}:maxMedianIn`,
+                              value: tier.maxMedianIn,
+                              min: 0,
+                              onCommit: (v) => updateFbaTier(idx, 'maxMedianIn', v),
+                              className: 'w-16 h-7 px-1.5 text-right rounded border',
+                            })
                           ) : (
                             '—'
                           )}
                         </td>
                         <td className="p-2 text-right num-spec">
                           {tier.maxShortestIn !== null ? (
-                            <input
-                              type="number"
-                              step="0.05"
-                              value={tier.maxShortestIn}
-                              onChange={(e) => updateFbaTier(idx, 'maxShortestIn', num(e.target.value, tier.maxShortestIn!))}
-                              className="w-16 h-7 px-1.5 text-right rounded border border-[#758294]"
-                            />
+                            renderNumInput({
+                              fieldKey: `fba:${tier.id}:maxShortestIn`,
+                              value: tier.maxShortestIn,
+                              min: 0,
+                              onCommit: (v) => updateFbaTier(idx, 'maxShortestIn', v),
+                              className: 'w-16 h-7 px-1.5 text-right rounded border',
+                            })
                           ) : (
                             '—'
                           )}
                         </td>
                         <td className="p-2 text-right num-spec">
                           {tier.maxWeightLb !== null ? (
-                            <input
-                              type="number"
-                              step="1"
-                              value={tier.maxWeightLb}
-                              onChange={(e) => updateFbaTier(idx, 'maxWeightLb', num(e.target.value, tier.maxWeightLb!))}
-                              className="w-16 h-7 px-1.5 text-right rounded border border-[#758294]"
-                            />
+                            renderNumInput({
+                              fieldKey: `fba:${tier.id}:maxWeightLb`,
+                              value: tier.maxWeightLb,
+                              min: 0,
+                              onCommit: (v) => updateFbaTier(idx, 'maxWeightLb', v),
+                              className: 'w-16 h-7 px-1.5 text-right rounded border',
+                            })
                           ) : (
                             '—'
                           )}
                         </td>
                         <td className="p-2 text-right num-spec">
-                          <input
-                            type="number"
-                            step="0.05"
-                            value={tier.baseFeeUsd}
-                            onChange={(e) => updateFbaTier(idx, 'baseFeeUsd', num(e.target.value, tier.baseFeeUsd))}
-                            className="w-18 h-7 px-1.5 text-right rounded border border-[#758294]"
-                          />
+                          {renderNumInput({
+                            fieldKey: `fba:${tier.id}:baseFeeUsd`,
+                            value: tier.baseFeeUsd,
+                            min: 0,
+                            onCommit: (v) => updateFbaTier(idx, 'baseFeeUsd', v),
+                            className: 'w-18 h-7 px-1.5 text-right rounded border',
+                          })}
                         </td>
                         <td className="p-2 text-right num-spec">
-                          <input
-                            type="number"
-                            step="0.02"
-                            value={tier.incrementalPerLbUsd}
-                            onChange={(e) =>
-                              updateFbaTier(idx, 'incrementalPerLbUsd', num(e.target.value, tier.incrementalPerLbUsd))
-                            }
-                            className="w-16 h-7 px-1.5 text-right rounded border border-[#758294]"
-                          />
+                          {renderNumInput({
+                            fieldKey: `fba:${tier.id}:incrementalPerLbUsd`,
+                            value: tier.incrementalPerLbUsd,
+                            min: 0,
+                            onCommit: (v) => updateFbaTier(idx, 'incrementalPerLbUsd', v),
+                            className: 'w-16 h-7 px-1.5 text-right rounded border',
+                          })}
                         </td>
                       </tr>
                     ))}

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FREE_BATCH_SKU_LIMIT, MAX_CSV_FILE_BYTES } from '../engine/constants';
 import { buildSampleCsvTemplate, importSkusFromCsv } from '../engine/csv';
 import { validateSku } from '../engine/calculator';
@@ -50,6 +50,7 @@ interface SkuCatalogPanelProps {
   onOpenProModal: (trigger: '>5 SKU CSV Import', detectedCount?: number) => void;
   onLoadSample: (id: 'candle_home' | 'apparel_cushion' | 'amazon_fba') => void;
   onNotify: (msg: string) => void;
+  resetNonce?: number;
 }
 
 function downloadTextFile(filename: string, content: string) {
@@ -89,6 +90,7 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
   onOpenProModal,
   onLoadSample,
   onNotify,
+  resetNonce = 0,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -101,6 +103,30 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
 
   // Track raw string edits for numeric cells so users can type invalid inputs (like "abc", "0", "-5") and see inline validation cleanly
   const [rawEdits, setRawEdits] = useState<Record<string, string>>({});
+  const [singleRawEdits, setSingleRawEdits] = useState<Record<string, string>>({});
+
+  // DEF-01: Auto-import pending >5 SKU CSV immediately when Pro Pack is activated
+  useEffect(() => {
+    if (isPro && pendingOverLimitSkus) {
+      setRawEdits({});
+      onReplaceSkus(pendingOverLimitSkus);
+      setPendingOverLimitSkus(null);
+      onNotify(`Imported all ${pendingOverLimitSkus.length} SKUs with Pro Pack.`);
+    }
+  }, [isPro, pendingOverLimitSkus]);
+
+  // DEF-11: Clear local import/paste/edit buffers when Clear Local Data runs
+  useEffect(() => {
+    if (resetNonce === 0) return;
+    setPasteMode(false);
+    setPasteText('');
+    setImportDiag(null);
+    setShowDiagDetails(false);
+    setPendingOverLimitSkus(null);
+    setFileError(null);
+    setRawEdits({});
+    setSingleRawEdits({});
+  }, [resetNonce]);
 
   const invalidSkuCount = skus.filter((s) => !validateSku(s, skus).valid).length;
   const activeBoxCount = boxes.filter((b) => b.active).length;
@@ -190,6 +216,34 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
       if (!(key in prev)) return prev;
       const next = { ...prev };
       delete next[key];
+      return next;
+    });
+  };
+
+  type NumericSkuField = 'lengthIn' | 'widthIn' | 'heightIn' | 'actualWeightLb' | 'monthlyUnits' | 'paddingIn';
+
+  const handleSingleNumericChange = (field: NumericSkuField, raw: string) => {
+    setSingleRawEdits((prev) => ({ ...prev, [field]: raw }));
+    const cleaned = raw.trim().replace(/[$,]/g, '');
+    if (cleaned === '' || !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(cleaned)) {
+      onChangeSingleSku({ ...singleSku, [field]: Number.NaN });
+      return;
+    }
+    const val = Number(cleaned);
+    onChangeSingleSku({ ...singleSku, [field]: field === 'monthlyUnits' ? Math.round(val) : val });
+  };
+
+  const getSingleDisplayValue = (field: NumericSkuField): string => {
+    if (field in singleRawEdits) return singleRawEdits[field];
+    const v = singleSku[field];
+    return Number.isFinite(v) ? String(v) : '';
+  };
+
+  const clearSingleRawEdit = (field: NumericSkuField) => {
+    setSingleRawEdits((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
       return next;
     });
   };
@@ -605,8 +659,14 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
                               type="text"
                               value={sku.name}
                               aria-label={`Product name for ${sku.sku}`}
+                              aria-invalid={Boolean(validation.errors.name)}
+                              title={validation.errors.name}
                               onChange={(e) => onUpdateSku(sku.id, { name: e.target.value })}
-                              className="w-full h-8 px-1.5 rounded border border-transparent hover:border-[#758294] focus:border-[#1D4ED8] focus:bg-white text-base sm:text-[13px] text-[#334155]"
+                              className={`w-full h-8 px-1.5 rounded border text-base sm:text-[13px] ${
+                                validation.errors.name
+                                  ? 'border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]'
+                                  : 'border-transparent hover:border-[#758294] focus:border-[#1D4ED8] focus:bg-white text-[#334155]'
+                              }`}
                             />
                           </td>
                           {(
@@ -757,8 +817,12 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
               <input
                 type="text"
                 value={singleSku.sku}
+                aria-invalid={Boolean(singleValidation.errors.sku)}
+                title={singleValidation.errors.sku}
                 onChange={(e) => onChangeSingleSku({ ...singleSku, sku: e.target.value })}
-                className="w-full h-10 px-2.5 rounded border border-[#758294] num-spec text-base sm:text-[13px]"
+                className={`w-full h-10 px-2.5 rounded border num-spec text-base sm:text-[13px] ${
+                  singleValidation.errors.sku ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#758294]'
+                }`}
               />
             </label>
             <label className="col-span-2">
@@ -766,18 +830,26 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
               <input
                 type="text"
                 value={singleSku.name}
+                aria-invalid={Boolean(singleValidation.errors.name)}
+                title={singleValidation.errors.name}
                 onChange={(e) => onChangeSingleSku({ ...singleSku, name: e.target.value })}
-                className="w-full h-10 px-2.5 rounded border border-[#758294] text-base sm:text-[13px]"
+                className={`w-full h-10 px-2.5 rounded border text-base sm:text-[13px] ${
+                  singleValidation.errors.name ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#758294]'
+                }`}
               />
             </label>
             <label>
               <span className="font-semibold text-[#334155] block mb-1">Length (in)</span>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.25"
-                value={Number.isFinite(singleSku.lengthIn) ? singleSku.lengthIn : ''}
-                onChange={(e) => onChangeSingleSku({ ...singleSku, lengthIn: Number(e.target.value) })}
+                aria-invalid={Boolean(singleValidation.errors.lengthIn)}
+                title={singleValidation.errors.lengthIn}
+                value={getSingleDisplayValue('lengthIn')}
+                onChange={(e) => handleSingleNumericChange('lengthIn', e.target.value)}
+                onBlur={() => {
+                  if (!singleValidation.errors.lengthIn) clearSingleRawEdit('lengthIn');
+                }}
                 className={`w-full h-10 px-2.5 rounded border num-spec text-base sm:text-[13px] ${
                   singleValidation.errors.lengthIn ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#758294]'
                 }`}
@@ -786,11 +858,15 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
             <label>
               <span className="font-semibold text-[#334155] block mb-1">Width (in)</span>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.25"
-                value={Number.isFinite(singleSku.widthIn) ? singleSku.widthIn : ''}
-                onChange={(e) => onChangeSingleSku({ ...singleSku, widthIn: Number(e.target.value) })}
+                aria-invalid={Boolean(singleValidation.errors.widthIn)}
+                title={singleValidation.errors.widthIn}
+                value={getSingleDisplayValue('widthIn')}
+                onChange={(e) => handleSingleNumericChange('widthIn', e.target.value)}
+                onBlur={() => {
+                  if (!singleValidation.errors.widthIn) clearSingleRawEdit('widthIn');
+                }}
                 className={`w-full h-10 px-2.5 rounded border num-spec text-base sm:text-[13px] ${
                   singleValidation.errors.widthIn ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#758294]'
                 }`}
@@ -799,11 +875,15 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
             <label>
               <span className="font-semibold text-[#334155] block mb-1">Height (in)</span>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.25"
-                value={Number.isFinite(singleSku.heightIn) ? singleSku.heightIn : ''}
-                onChange={(e) => onChangeSingleSku({ ...singleSku, heightIn: Number(e.target.value) })}
+                aria-invalid={Boolean(singleValidation.errors.heightIn)}
+                title={singleValidation.errors.heightIn}
+                value={getSingleDisplayValue('heightIn')}
+                onChange={(e) => handleSingleNumericChange('heightIn', e.target.value)}
+                onBlur={() => {
+                  if (!singleValidation.errors.heightIn) clearSingleRawEdit('heightIn');
+                }}
                 className={`w-full h-10 px-2.5 rounded border num-spec text-base sm:text-[13px] ${
                   singleValidation.errors.heightIn ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#758294]'
                 }`}
@@ -812,11 +892,15 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
             <label>
               <span className="font-semibold text-[#334155] block mb-1">Actual Weight (lb)</span>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.1"
-                value={Number.isFinite(singleSku.actualWeightLb) ? singleSku.actualWeightLb : ''}
-                onChange={(e) => onChangeSingleSku({ ...singleSku, actualWeightLb: Number(e.target.value) })}
+                aria-invalid={Boolean(singleValidation.errors.actualWeightLb)}
+                title={singleValidation.errors.actualWeightLb}
+                value={getSingleDisplayValue('actualWeightLb')}
+                onChange={(e) => handleSingleNumericChange('actualWeightLb', e.target.value)}
+                onBlur={() => {
+                  if (!singleValidation.errors.actualWeightLb) clearSingleRawEdit('actualWeightLb');
+                }}
                 className={`w-full h-10 px-2.5 rounded border num-spec text-base sm:text-[13px] ${
                   singleValidation.errors.actualWeightLb ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#758294]'
                 }`}
@@ -827,11 +911,15 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
                 Padding / side (in) — adds 2× to L, W, H
               </span>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.25"
-                value={Number.isFinite(singleSku.paddingIn) ? singleSku.paddingIn : ''}
-                onChange={(e) => onChangeSingleSku({ ...singleSku, paddingIn: Number(e.target.value) })}
+                aria-invalid={Boolean(singleValidation.errors.paddingIn)}
+                title={singleValidation.errors.paddingIn}
+                value={getSingleDisplayValue('paddingIn')}
+                onChange={(e) => handleSingleNumericChange('paddingIn', e.target.value)}
+                onBlur={() => {
+                  if (!singleValidation.errors.paddingIn) clearSingleRawEdit('paddingIn');
+                }}
                 className={`w-full h-10 px-2.5 rounded border num-spec text-base sm:text-[13px] ${
                   singleValidation.errors.paddingIn ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#758294]'
                 }`}
@@ -840,10 +928,15 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
             <label className="col-span-2">
               <span className="font-semibold text-[#334155] block mb-1">Monthly Units</span>
               <input
-                type="number"
+                type="text"
                 inputMode="numeric"
-                value={Number.isFinite(singleSku.monthlyUnits) ? singleSku.monthlyUnits : ''}
-                onChange={(e) => onChangeSingleSku({ ...singleSku, monthlyUnits: Math.round(Number(e.target.value)) })}
+                aria-invalid={Boolean(singleValidation.errors.monthlyUnits)}
+                title={singleValidation.errors.monthlyUnits}
+                value={getSingleDisplayValue('monthlyUnits')}
+                onChange={(e) => handleSingleNumericChange('monthlyUnits', e.target.value)}
+                onBlur={() => {
+                  if (!singleValidation.errors.monthlyUnits) clearSingleRawEdit('monthlyUnits');
+                }}
                 className={`w-full h-10 px-2.5 rounded border num-spec text-base sm:text-[13px] ${
                   singleValidation.errors.monthlyUnits ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#758294]'
                 }`}
@@ -897,6 +990,7 @@ export const SkuCatalogPanel: React.FC<SkuCatalogPanelProps> = ({
             presets={presets}
             onChangeBoxes={onChangeBoxes}
             onResetBoxes={onResetBoxes}
+            resetNonce={resetNonce}
           />
         </div>
       )}
